@@ -39,7 +39,6 @@ async function handleDriveOAuth(request,env,url,headers,origin){
  if(!env.SHIFEN_FILES)return json({error:"R2 尚未綁定 SHIFEN_FILES，請先確認 Worker 的 R2 bucket binding。"},503,headers);
  if(!env.GOOGLE_CLIENT_SECRET)return json({error:"Worker 尚未設定 GOOGLE_CLIENT_SECRET。"},503,headers);
  if(!env.FIREBASE_PROJECT_ID)return json({error:"Worker 尚未設定 FIREBASE_PROJECT_ID。"},503,headers);
- if(request.headers.get("Authorization")!=="Bearer "+env.APP_TOKEN)return json({error:"存取碼錯誤"},401,headers);
  if(request.headers.get("X-Requested-With")!=="XmlHttpRequest")return json({error:"授權請求來源驗證失敗"},403,headers);
  const identity=await verifyFirebaseToken(request.headers.get("X-Firebase-ID-Token")||"",env.FIREBASE_PROJECT_ID);
  if(!identity||!identity.emailVerified||identity.email!=="k.k.nunu@gmail.com")return json({error:"請先使用主要 Google 帳號登入拾分。"},401,headers);
@@ -112,7 +111,6 @@ export default {
    return handleDriveOAuth(request,env,url,headers,origin);
   }
   if(url.pathname.startsWith("/api/files")){
-   if(request.headers.get("Authorization")!=="Bearer "+env.APP_TOKEN)return json({error:"存取碼錯誤"},401,headers);
    return handleFiles(request,env,url,headers);
   }
   if(url.pathname!=="/api/ai"||request.method!=="POST")return json({error:"找不到此 API 路徑"},404,headers);
