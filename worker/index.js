@@ -48,7 +48,7 @@ async function handleDriveOAuth(request,env,url,headers,origin){
   try{
    const body=await request.json(),code=String(body.code||"");
    if(!code||code.length>4096)return json({error:"Google 授權碼無效，請重新授權。"},400,headers);
-   const form=new URLSearchParams({code,client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:origin,grant_type:"authorization_code"});
+   const form=new URLSearchParams({code,client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808ivs33qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:origin,grant_type:"authorization_code"});
    const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
    const tokens=await response.json();
    if(!response.ok||!tokens.access_token)return json({error:tokens.error_description||tokens.error||"Google 授權碼交換失敗。"},400,headers);
@@ -63,7 +63,7 @@ async function handleDriveOAuth(request,env,url,headers,origin){
   try{
    const refreshToken=await readDriveRefreshToken(env,identity.uid);
    if(!refreshToken)return json({error:"尚未完成 Google Drive 長期授權，請按「授權／連結 Google Drive」。"},404,headers);
-   const form=new URLSearchParams({client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:"refresh_token"});
+   const form=new URLSearchParams({client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808ivs33qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:"refresh_token"});
    const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
    const tokens=await response.json();
    if(!response.ok||!tokens.access_token){if(tokens.error==="invalid_grant")await env.SHIFEN_FILES.delete(key);return json({error:tokens.error_description||tokens.error||"Google Drive 權杖更新失敗，請重新授權。"},401,headers)}
