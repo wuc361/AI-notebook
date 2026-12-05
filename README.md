@@ -8,7 +8,7 @@
 - 錯題新增、搜尋、編輯、刪除與答案整理
 - 間隔複習、隨機自我測驗、錯誤類型分析
 - 英文單字卡、國語字詞卡、考試倒數、專注計時
-- Google 帳號登入、Firestore 雲端同步與 Cloudflare R2 私有照片/PDF 保存
+- Google 帳號登入、Firestore 雲端同步與 Google Drive 照片/PDF 保存（drive.file 最小範圍授權）
 - 首次登入自動遷移舊裝置 localStorage 資料
 - JSON 匯出／匯入備份
 - AI 家教：圖片解題、逐步教學、手寫過程批改、錯誤診斷、類似題生成、追問對話
