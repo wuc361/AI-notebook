@@ -1,6 +1,6 @@
 # 拾分｜Firebase Google 登入與雲端同步設定
 
-本專案使用 Firebase Authentication（Google 登入）與 Cloud Firestore（題目與學習資料）；題目照片與 PDF 改由 Cloudflare R2 私有儲存桶保存，避免使用 Firebase Storage。
+本專案使用 Firebase Authentication（Google 登入）與 Cloud Firestore（題目與學習資料）；題目照片與 PDF 儲存在使用者自己的 Google Drive，不需要 Firebase Storage 或 Cloudflare R2 作為新檔案儲存服務。
 
 ## 1. 建立 Firebase 專案與 Web App
 
@@ -28,7 +28,7 @@ Firebase Web API key 是前端識別設定，不是服務帳戶私密金鑰；�
 
 ## 4. 題目照片與 PDF 儲存
 
-照片與 PDF 已改由 Cloudflare R2 處理，不需要啟用 Firebase Storage，也不需要為 Firebase Storage 連結 Blaze Cloud Billing。請依照 [R2-SETUP.md](R2-SETUP.md) 建立 R2 bucket 並設定 Cloudflare Worker。
+照片與 PDF 使用 Google Drive API。請先在 Google Cloud 啟用 Google Drive API，並在 OAuth Data Access 加入 https://www.googleapis.com/auth/drive.file。網站登入後按「連結 Google Drive」完成授權。詳細步驟請參閱 [GOOGLE-DRIVE-SETUP.md](GOOGLE-DRIVE-SETUP.md)。不需要啟用 Firebase Storage，也不需要為照片儲存連結 Cloud Billing。
 
 ## 5. 部署網站並測試
 
@@ -42,7 +42,7 @@ Firebase Web API key 是前端識別設定，不是服務帳戶私密金鑰；�
 
 - 第一次登入且雲端尚無資料時，會將此裝置的 localStorage 資料遷移至雲端。
 - 若雲端已有資料，會保留雲端資料，並把本機尚未存在的錯題補上；同 ID 以雲端版本為主。
-- 題目照片會上傳至 Storage，Firestore 只保存檔案路徑與題目文字。
+- 題目照片會上傳至 Google Drive，Firestore 只保存 Drive file ID 與題目文字。舊 R2 照片仍保留相容讀取及遷移路徑。
 - 不同 Google 帳號不會共用彼此資料。
 - 登出不會刪除雲端資料。
 - 請在舊手機仍能開啟原錯題本時先完成第一次登入及同步；確認新手機可讀取後，再清除舊手機資料。
