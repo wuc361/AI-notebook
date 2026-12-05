@@ -2,7 +2,7 @@ const MODEL = "gemini-3.8-flash";
 const ALLOWED_ORIGINS = new Set(["https://wuc361.github.io"]);
 function cors(origin) {
   const allowed = ALLOWED_ORIGINS.has(origin) || origin === "http://localhost:8000" || origin === "http://127.0.0.1:8000";
-  return {"Access-Control-Allow-Origin":allowed?origin:"https://wuc361.github.io","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Max-Age":"86400","Vary":"Origin"};
+  return {"Access-Control-Allow-Origin":allowed?origin:"https://wuc361.github.io","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type, X-Firebase-ID-Token","Access-Control-Max-Age":"86400","Vary":"Origin"};
 }
 function json(data,status,headers){return new Response(JSON.stringify(data),{status,headers:{...headers,"Content-Type":"application/json; charset=utf-8"}})}
 function promptFor(p){
@@ -13,6 +13,48 @@ function promptFor(p){
  if(p.action==="chat")return base+formatRules+"\n學生的追問："+(p.followup||"請再解釋一次")+"。請直接回答追問，承接目前題目脈絡；若缺少前文，請以目前題目和學生作答為基礎。";
  return base+formatRules+"\n任務：完整教會學生這題。請用精簡但完整的教學方式，依序輸出：①先說明題目要找什麼；②列出必要觀念或計算方法；③用 2 至 4 個清楚步驟完成解題，每一步只解釋一個重點；④明確標示最後答案與單位。只保留理解這題必須的內容，不要重複題意、不要額外加入冗長的常見陷阱或記憶技巧。若學生有作答，再用一小段指出最需要修正的地方。";
 }
+
+let firebaseJwksCache=null,firebaseJwksExpiry=0;
+function b64url(s){return Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0))}
+async function verifyFirebaseToken(token,projectId){
+ try{
+  const parts=token.split(".");if(parts.length!==3)return null;
+  const header=JSON.parse(new TextDecoder().decode(b64url(parts[0]))),claims=JSON.parse(new TextDecoder().decode(b64url(parts[1])));
+  const now=Math.floor(Date.now()/1000);
+  if(header.alg!=="RS256"||!claims.sub||claims.sub.length>128||claims.aud!==projectId||claims.iss!=="https://securetoken.google.com/"+projectId||claims.exp<=now||claims.iat>now+60)return null;
+  if(!firebaseJwksCache||Date.now()>firebaseJwksExpiry){const response=await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");if(!response.ok)return null;firebaseJwksCache=await response.json();firebaseJwksExpiry=Date.now()+3600000;}
+  const jwk=firebaseJwksCache.keys.find(k=>k.kid===header.kid);if(!jwk)return null;
+  const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+  const signed=new TextEncoder().encode(parts[0]+"."+parts[1]);
+  return await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,b64url(parts[2]),signed)?{uid:claims.sub}:null;
+ }catch(e){return null}
+}
+async function handleFiles(request,env,url,headers){
+ if(!env.SHIFEN_FILES)return json({error:"R2 尚未綁定：請在 Cloudflare Worker 加入 SHIFEN_FILES R2 bucket binding"},503,headers);
+ if(!env.FIREBASE_PROJECT_ID)return json({error:"Worker 尚未設定 FIREBASE_PROJECT_ID"},503,headers);
+ const identity=await verifyFirebaseToken(request.headers.get("X-Firebase-ID-Token")||"",env.FIREBASE_PROJECT_ID);
+ if(!identity)return json({error:"Google 登入憑證無效或已過期，請重新登入"},401,headers);
+ if(request.method==="POST"&&url.pathname==="/api/files/upload"){
+  try{
+   const body=await request.json(),recordId=String(body.recordId||""),dataUrl=String(body.dataUrl||""),comma=dataUrl.indexOf(","),mime=dataUrl.slice(5,comma),encoded=dataUrl.slice(comma+1);
+   if(!/^[A-Za-z0-9_-]{1,100}$/.test(recordId))return json({error:"錯題編號格式不正確"},400,headers);
+   if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(mime)||!encoded||[...encoded].some(c=>!"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=".includes(c)))return json({error:"只支援 JPG、PNG、WebP 圖片與 PDF"},400,headers);
+   const raw=atob(encoded);if(raw.length>8*1024*1024)return json({error:"單一檔案上限為 8 MB"},413,headers);
+   const key=identity.uid+"/questions/"+recordId,bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+   await env.SHIFEN_FILES.put(key,bytes,{httpMetadata:{contentType:mime}});
+   return json({ok:true,key,size:bytes.length,contentType:mime},200,headers);
+  }catch(e){return json({error:e?.message||"上傳檔案失敗"},500,headers)}
+ }
+ const key=url.searchParams.get("key")||"";
+ if(!key||!key.startsWith(identity.uid+"/questions/")||key.includes(".."))return json({error:"沒有權限存取此檔案"},403,headers);
+ if(request.method==="GET"&&url.pathname==="/api/files"){
+  const object=await env.SHIFEN_FILES.get(key);if(!object)return json({error:"找不到雲端題目檔案"},404,headers);
+  const h=new Headers(headers);h.set("Content-Type",object.httpMetadata?.contentType||"application/octet-stream");h.set("Cache-Control","private, no-store");h.set("Content-Length",String(object.size));
+  return new Response(object.body,{status:200,headers:h});
+ }
+ if(request.method==="DELETE"&&url.pathname==="/api/files"){await env.SHIFEN_FILES.delete(key);return json({ok:true},200,headers)}
+ return json({error:"不支援的檔案操作"},405,headers);
+}
 export default {
  async fetch(request,env){
   const origin=request.headers.get("Origin")||"",headers=cors(origin);
@@ -22,6 +64,10 @@ export default {
   if(url.pathname==="/api/health"&&request.method==="GET"){
    if(!env.APP_TOKEN||request.headers.get("Authorization")!=="Bearer "+env.APP_TOKEN)return json({error:"存取碼錯誤"},401,headers);
    return json({ok:true,model:MODEL},200,headers);
+  }
+  if(url.pathname.startsWith("/api/files")){
+   if(request.headers.get("Authorization")!=="Bearer "+env.APP_TOKEN)return json({error:"存取碼錯誤"},401,headers);
+   return handleFiles(request,env,url,headers);
   }
   if(url.pathname!=="/api/ai"||request.method!=="POST")return json({error:"找不到此 API 路徑"},404,headers);
   if(!env.GEMINI_API_KEY||!env.APP_TOKEN)return json({error:"後端尚未設定 GEMINI_API_KEY 或 APP_TOKEN"},503,headers);
