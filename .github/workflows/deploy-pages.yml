@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate AI backend and page JavaScript
         run: |
-          node --check worker/index.js
+          node --input-type=module --check < worker/index.js
           node - <<'NODE'
           const fs = require('fs');
           const { execFileSync } = require('child_process');
