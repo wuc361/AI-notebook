@@ -48,7 +48,7 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script>
 
-const FIREBASE_CONFIG={apiKey:"YOUR_FIREBASE_WEB_API_KEY",authDomain:"YOUR_PROJECT_ID.firebaseapp.com",projectId:"YOUR_PROJECT_ID",storageBucket:"YOUR_PROJECT_ID.appspot.com",messagingSenderId:"YOUR_SENDER_ID",appId:"YOUR_FIREBASE_APP_ID"};
+const FIREBASE_CONFIG={apiKey:"AIzaSyBX7jDKlIvPEgz3w6afMyVET2aaeZrjRd0",authDomain:"shifen-notebook.firebaseapp.com",projectId:"shifen-notebook",storageBucket:"shifen-notebook.firebasestorage.app",messagingSenderId:"337611951426",appId:"1:337611951426:web:645be6d18752aca1ff4cdb6"};
 let fbAuth=null,fbStore=null,fbStorage=null,currentUser=null,cloudReady=false,cloudTimer=null,cloudBusy=false;
 const OWNER_KEY='shifen_cloud_owner_uid';
 function firebaseConfigured(){return FIREBASE_CONFIG.apiKey!=="YOUR_FIREBASE_WEB_API_KEY"&&FIREBASE_CONFIG.projectId!=="YOUR_PROJECT_ID"&&window.firebase}
