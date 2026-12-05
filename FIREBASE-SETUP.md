@@ -28,7 +28,7 @@ Firebase Web API key 是前端識別設定，不是服務帳戶私密金鑰；�
 
 ## 4. 題目照片與 PDF 儲存
 
-照片與 PDF 已改由 Cloudflare R2 處理，不需要啟用 Firebase Storage，也不需要為 Firebase Storage 連結 Blaze Cloud Billing。請依照 [R2-SETUP.md](R2-SETUP.md) 建立 R2 bucket 並設定 Cloudflare Worker。
+照片與 PDF 使用 Google Drive API。請先在 Google Cloud 啟用 Google Drive API，並在 OAuth Data Access 加入 https://www.googleapis.com/auth/drive.file。網站登入後按「連結 Google Drive」完成授權。詳細步驟請參閱 [GOOGLE-DRIVE-SETUP.md](GOOGLE-DRIVE-SETUP.md)。不需要啟用 Firebase Storage，也不需要為照片儲存連結 Cloud Billing。
 
 ## 5. 部署網站並測試
 
