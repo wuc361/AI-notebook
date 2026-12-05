@@ -8,7 +8,7 @@
 - 錯題新增、搜尋、編輯、刪除與答案整理
 - 間隔複習、隨機自我測驗、錯誤類型分析
 - 英文單字卡、國語字詞卡、考試倒數、專注計時
-- Google 帳號登入、Firestore 雲端同步與 Storage 題目照片保存（需完成 Firebase 設定）
+- Google 帳號登入、Firestore 雲端同步與 Cloudflare R2 私有照片/PDF 保存
 - 首次登入自動遷移舊裝置 localStorage 資料
 - JSON 匯出／匯入備份
 - AI 家教：圖片解題、逐步教學、手寫過程批改、錯誤診斷、類似題生成、追問對話
@@ -20,6 +20,6 @@
 網站網址： https://wuc361.github.io/AI-notebook/
 
 ## 資料與 AI 說明
-尚未設定 Firebase 時，資料仍保存在瀏覽器 localStorage。完成 Google 登入與 Firebase 設定後，錯題及學習資料會同步至 Firestore，題目照片/PDF 會保存至 Cloud Storage。首次登入會遷移該裝置既有資料。設定步驟請參閱 [FIREBASE-SETUP.md](FIREBASE-SETUP.md)。
+尚未設定 Firebase 時，資料仍保存在瀏覽器 localStorage。完成 Google 登入與 Firebase 設定後，錯題及學習資料會同步至 Firestore；完成 Cloudflare R2 Worker 設定後，題目照片/PDF 會保存至 R2。首次登入會遷移該裝置既有資料。設定步驟請參閱 [FIREBASE-SETUP.md](FIREBASE-SETUP.md) 與 [R2-SETUP.md](R2-SETUP.md)。
 OCR 使用 Tesseract.js CDN，須連線網路；數學符號辨識後請自行核對。
 AI 前端介面及後端 Worker 程式已加入，但必須依照 [AI-SETUP.md](AI-SETUP.md) 部署 Cloudflare Worker、設定 Gemini API Key 與 APP_TOKEN，網站才會真正啟用 AI 解題。Gemini API 使用額度及費用依 Google 當下政策而定。
