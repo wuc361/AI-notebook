@@ -10,7 +10,49 @@
 :root{--green:#236b55;--dark:#173f36;--mint:#e9f4ee;--bg:#f4f7f4;--line:#dfe9e2;--ink:#24352e;--muted:#718078}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Noto Sans TC",sans-serif}header{background:linear-gradient(120deg,var(--dark),#34795e);color:white;padding:22px max(18px,calc((100% - 1120px)/2))}header .brand{display:flex;align-items:center;gap:12px}header .brand img{width:48px;height:48px;object-fit:contain;border-radius:12px;background:#fff;padding:3px}header h1{margin:0;font-size:22px}header p{margin:2px 0 0;color:#d8e9df;font-size:13px}main{max-width:1120px;margin:24px auto;padding:0 16px 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.layout{display:grid;grid-template-columns:190px 1fr;gap:16px}.side,.panel,.stat{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px #183c2a0b}.side{padding:10px;height:max-content;position:sticky;top:10px}.nav{display:block;width:100%;text-align:left;border:0;background:white;color:#53635b;padding:10px;border-radius:10px;margin:3px 0;cursor:pointer;font:inherit}.nav.active,.nav:hover{background:var(--mint);color:var(--green);font-weight:700}.page{display:none}.page.active{display:block}.panel{padding:17px;margin-bottom:14px}.panel h3{margin:0 0 12px;font-size:17px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.stat{padding:14px}.num{font-size:26px;font-weight:800}.muted{color:var(--muted);font-size:12px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.subjects{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.subject{padding:12px;border:1px solid var(--line);border-radius:12px;background:white;text-align:left;cursor:pointer;color:var(--ink)}.subject.sel{background:var(--mint);border-color:#72a78e}.subject b{display:block}.subject small{color:var(--muted)}label{display:block;font-weight:650;font-size:13px;margin:10px 0 5px}input,select,textarea{width:100%;padding:10px 11px;border:1px solid #d4dfd7;border-radius:10px;background:white;font:inherit;color:var(--ink)}textarea{min-height:90px}button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 13px;background:var(--green);color:white;font-weight:650}.light{background:var(--mint);color:var(--green)}.plain{background:#eef1ee;color:#53635b}.danger{background:#fff0ed;color:#a3483e}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0;background:#fff}.deck-card{padding:10px 12px;margin:7px 0}.deck-card h3{margin:3px 0 8px;font-size:18px}.deck-card .answer{padding:9px 10px;font-size:14px;line-height:1.55}.dictionary-editor textarea{min-height:64px;height:76px;resize:vertical}.dictionary-editor input{padding:8px 10px}.deck-card .row{gap:6px}.deck-card button{padding:7px 10px;font-size:13px}.tag{display:inline-block;border-radius:30px;background:#edf3ee;padding:2px 9px;font-size:12px;margin-right:5px}.empty{text-align:center;color:var(--muted);padding:24px}.answer{white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;background:#f5faf6;padding:11px;border-left:3px solid #64a486;border-radius:7px}.progress{height:8px;background:#edf1ed;border-radius:9px;overflow:hidden}.progress i{display:block;height:100%;background:#5d9b7c}.hidden{display:none!important}.upload{display:block;padding:15px;border:2px dashed #a9c9b6;border-radius:12px;text-align:center;background:#f8fbf8;cursor:pointer}.upload input{display:none}img.preview{max-width:100%;max-height:220px;display:block;margin:8px auto;border-radius:9px}.record-photo{display:block;width:100%;max-height:260px;object-fit:contain;background:#f5f8f5;border:1px solid var(--line);border-radius:10px;margin:10px 0}.viewer-photo{display:block;width:100%;max-height:55vh;object-fit:contain;background:#f5f8f5;border-radius:10px;margin:10px 0}.pdf-preview{width:100%;height:55vh;border:1px solid var(--line);border-radius:10px}.notice{background:#fff7e5;border:1px solid #efdfb7;border-radius:10px;padding:10px;font-size:13px;color:#765e2c}
 @media(max-width:760px){.layout{grid-template-columns:1fr}.side{position:static;display:flex;overflow:auto}.nav{white-space:nowrap;width:auto}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:540px){.grid2{grid-template-columns:1fr}.subjects{grid-template-columns:repeat(2,1fr)}.top{align-items:flex-start;flex-direction:column}main{padding:0 11px 35px}}
- .full-answer{white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;line-height:1.85;font-size:15px}\n.crop-modal{display:none;width:100%;margin:10px 0;padding:10px;background:#f5faf6;border:1px solid #b9d8c5;border-radius:12px}.crop-modal.open{display:block}.crop-dialog{width:100%;background:transparent;display:flex;flex-direction:column;gap:9px;overflow:hidden}.crop-stage{height:min(42vh,420px);min-height:220px;background:#17231d;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}.crop-stage img{display:block;max-width:100%;max-height:100%}.crop-help{font-size:13px;color:#68766e;margin:0}.crop-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.crop-actions button{min-height:44px}.preview-edit{touch-action:manipulation}.crop-modal button{font-size:14px}@media(max-width:540px){.crop-stage{height:38vh;min-height:210px}.crop-actions{display:grid;grid-template-columns:1fr 1fr}.crop-actions button{width:100%}}</style>
+ .full-answer{white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;line-height:1.85;font-size:15px}\n.crop-modal{display:none;width:100%;margin:10px 0;padding:10px;background:#f5faf6;border:1px solid #b9d8c5;border-radius:12px}.crop-modal.open{display:block}.crop-dialog{width:100%;background:transparent;display:flex;flex-direction:column;gap:9px;overflow:hidden}.crop-stage{height:min(42vh,420px);min-height:220px;background:#17231d;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}.crop-stage img{display:block;max-width:100%;max-height:100%}.crop-help{font-size:13px;color:#68766e;margin:0}.crop-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.crop-actions button{min-height:44px}.preview-edit{touch-action:manipulation}.crop-modal button{font-size:14px}@media(max-width:540px){.crop-stage{height:38vh;min-height:210px}.crop-actions{display:grid;grid-template-columns:1fr 1fr}.crop-actions button{width:100%}}
+/* 拾分介面視覺整理 */
+:root{--green:#24745a;--dark:#153e35;--mint:#eaf5ef;--bg:#f3f7f5;--line:#e0eae4;--ink:#20352c;--muted:#718078;--shadow:0 12px 34px rgba(25,65,47,.07)}
+body{background:radial-gradient(ellipse at 10% 0%,#e8f3ed 0,transparent 34%),var(--bg);letter-spacing:.01em}
+header{padding-top:24px;padding-bottom:24px;background:linear-gradient(118deg,#123a31 0%,#23664f 58%,#4a9270 100%);box-shadow:0 5px 22px rgba(17,58,44,.15)}
+header .brand img{box-shadow:0 4px 14px #0b2d2340}
+header h1{letter-spacing:.03em}
+main{margin-top:26px}
+.side,.panel,.stat{border-color:#e3ece6;box-shadow:var(--shadow)}
+.side{padding:12px}
+.nav{padding:11px 12px;transition:background .18s,color .18s,transform .18s}
+.nav:hover{transform:translateX(2px)}
+.nav.active{background:linear-gradient(90deg,#e5f3eb,#f3faf6);box-shadow:inset 3px 0 #368464}
+.panel{padding:21px;margin-bottom:17px;border-radius:18px}
+.panel h3{letter-spacing:.01em}
+.stat{padding:16px;border-radius:16px;background:linear-gradient(145deg,#fff,#f8fbf9)}
+.num{color:var(--green);letter-spacing:-.04em}
+input,select,textarea{border-color:#d8e4dc;transition:border-color .18s,box-shadow .18s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#69a987;box-shadow:0 0 0 3px #65a98224}
+button{transition:transform .15s,filter .15s,box-shadow .15s}
+button:hover{filter:brightness(1.04);box-shadow:0 4px 12px #1e5d4320}
+button:active{transform:translateY(1px)}
+.item{border-color:#e4ece6;border-radius:14px;box-shadow:0 4px 16px rgba(25,65,47,.035)}
+.answer{background:#f3f8f5;border-left-color:#5b9b79}
+.list-panel{padding:22px}
+.section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.section-heading h3{margin:2px 0 3px;font-size:20px}
+.section-heading p{margin:0}
+.eyebrow{font-size:10px;letter-spacing:.16em;font-weight:800;color:#67927a}
+.list-search{display:flex;align-items:center;gap:10px;padding:3px 13px;border:1px solid #dce8e0;border-radius:13px;background:#f8fbf9;margin-bottom:15px}
+.list-search span{font-size:25px;color:#6c907b;line-height:1}
+.list-search input{border:0;background:transparent;box-shadow:none!important;padding:12px 2px}
+.list-search input:focus{border:0}
+.list-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.list-filters label{margin:0 0 6px;color:#53675b}
+.list-filters select{min-height:44px}
+.list-filters select[multiple]{height:94px;padding:7px 9px}
+.filter-hint{margin:7px 0 15px}
+#records .item{padding:16px;margin:11px 0}
+#records .item h3{line-height:1.45}
+.tag{background:#edf5ef;color:#47765d}
+@media(max-width:540px){.panel{padding:15px}.list-panel{padding:15px}.list-filters{grid-template-columns:1fr 1fr;gap:8px}.list-filters select[multiple]{height:104px}.section-heading h3{font-size:18px}}
+</style>
 </head>
 <body>
 <header><div class="brand"><img src="./logo.png" alt="拾分 AI 錯題本 Logo"><h1>拾分｜AI錯題本</h1></div><p>1.01的365次方＝37.8</p></header>
@@ -34,7 +76,7 @@
 <button class="light" onclick="askAI('chat')">送出追問</button>
 </div>
 <div class="row"><button id="saveBtn" onclick="save()">儲存錯題</button><button class="light" onclick="clearForm()">清空欄位</button></div></div></section>
-<section class="page" id="list"><div class="panel"><h3>📚 我的錯題本</h3><div class="grid2"><input id="search" placeholder="搜尋題目、單元、筆記" oninput="renderList()"><select id="filter" onchange="renderList()"><option value="">全部科目</option><option>數學</option><option>國語</option><option>英文</option><option>地理</option><option>歷史</option><option>生物</option></select></div><label for="chapterFilter">依章節篩選（可複選）</label><select id="chapterFilter" multiple size="4" onchange="renderList()"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select><p class="muted">可同時選擇多個章節；不選代表顯示全部章節。</p><div id="records"></div></div></section>
+<section class="page" id="list"><div class="panel list-panel"><div class="section-heading"><div><span class="eyebrow">MY QUESTION BANK</span><h3>📚 我的錯題本</h3><p class="muted">快速搜尋題目，依科目與章節整理學習紀錄。</p></div><span class="tag">錯題管理</span></div><div class="list-search"><span>⌕</span><input id="search" aria-label="搜尋錯題" placeholder="搜尋題目、單元、筆記…" oninput="renderList()"></div><div class="list-filters"><div><label for="filter">科目</label><select id="filter" onchange="renderList()"><option value="">全部科目</option><option>數學</option><option>國語</option><option>英文</option><option>地理</option><option>歷史</option><option>生物</option></select></div><div><label for="chapterFilter">章節（可複選）</label><select id="chapterFilter" multiple size="3" onchange="renderList()" aria-label="依章節篩選"><option value="1">第 1 章</option><option value="2">第 2 章</option><option value="3">第 3 章</option><option value="4">第 4 章</option><option value="5">第 5 章</option><option value="6">第 6 章</option><option value="7">第 7 章</option><option value="8">第 8 章</option><option value="9">第 9 章</option><option value="10">第 10 章</option><option value="11">第 11 章</option><option value="12">第 12 章</option></select></div></div><p class="muted filter-hint">科目與章節並排顯示；章節可按住 Ctrl（Mac 為 Command）複選，不選代表全部章節。</p><div id="records"></div></div></section>
 <section class="page" id="review"><div class="panel"><h3>🔁 今日複習</h3><p class="muted">依照間隔複習安排：1、3、7、14、30 天。答對可延長間隔，還不熟就隔天再練。</p><div id="reviews"></div></div></section>
 <section class="page" id="quiz"><div class="panel"><h3>✏️ 隨機自我測驗</h3><select id="quizSubject"><option value="">全部科目</option><option>數學</option><option>國語</option><option>英文</option><option>地理</option><option>歷史</option><option>生物</option></select><button onclick="quiz()">抽一題</button><div id="quizCard"></div></div></section>
 <section class="page" id="insight"><div class="panel"><h3>📈 常見錯誤分析</h3><div id="analysis"></div></div></section>
@@ -131,7 +173,7 @@ async function lookupDictionary(){
  $('dictionaryResult').innerHTML='<div class="item"><div class="muted">查詢中…</div></div>';
  let meaning=existing?.y||'',example=existing?.example||'',exampleZh=existing?.exampleZh||'';
  if(type==='words'&&!meaning){try{meaning=await translateTextToChinese(term)}catch(e){meaning='暫時無法取得自動翻譯，請自行補充中文意思。'}}
- if(type==='words'&&!example){try{const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(term));if(r.ok){const d=await r.json();for(const m of(d[0]?.meanings||[])){const ex=m.definitions?.find(v=>v.example)?.example;if(ex){example=ex;break}}}}catch(e){}}\n if(type==='words'&&example&&!exampleZh){try{exampleZh=await translateTextToChinese(example)}catch(e){exampleZh='暫時無法自動翻譯，請稍後重試。'}}
+ if(type==='words'&&!example){try{const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(term));if(r.ok){const d=await r.json();for(const m of(d[0]?.meanings||[])){const ex=m.definitions?.find(v=>v.example)?.example;if(ex){example=ex;break}}}}catch(e){}}\n if(type==='words'&&example&&!exampleZh){try{exampleZh=await translateTextToChinese(example)}catch(e){exampleZh=''}}
  $('dictionaryResult').innerHTML='<div class="item dictionary-editor"><span class="tag">'+(type==='words'?'英文單字':'國語字詞')+'</span><h3>'+esc(term)+'</h3><label for="dictionaryMeaning">中文翻譯／注音／字義</label><input id="dictionaryMeaning" value="'+esc(meaning)+'" placeholder="可修改或補充解釋"><label for="dictionaryExample">例句</label><textarea id="dictionaryExample" placeholder="'+(type==='words'?'英文例句':'中文例句')+'">'+esc(example)+'</textarea>'+(type==='words'?'<label for="dictionaryExampleZh">例句中文翻譯</label><input id="dictionaryExampleZh" value="'+esc(exampleZh)+'" placeholder="例句的中文意思">':'')+'<div class="row" style="margin-top:10px"><button class="light" onclick="speakDictionaryQuery()">🔊 單字發音</button><button class="light" onclick="speakDictionaryExample()">🔊 例句朗讀</button><button onclick="saveDictionaryEntry()">儲存查詢結果</button></div><p class="muted">例句會和字義一起儲存，翻開練習字卡後即可查看。</p></div>';
  window.currentDictionaryLookup={type,term};
 }
@@ -140,10 +182,19 @@ function speakDictionaryExample(){const q=window.currentDictionaryLookup,t=$('di
 function saveDictionaryEntry(){
  const q=window.currentDictionaryLookup;if(!q)return;
  const list=db[deckKey(q.type)],meaning=$('dictionaryMeaning').value.trim();
+ const example=$('dictionaryExample')?.value.trim()||'';
+ let exampleZh=$('dictionaryExampleZh')?.value.trim()||'';
+ if(q.type==='words'&&example&&!exampleZh){
+  const field=$('dictionaryExampleZh');
+  if(field){field.value='正在翻譯例句…';field.disabled=true}
+  try{exampleZh=await translateTextToChinese(example);if(field)field.value=exampleZh}
+  catch(e){if(field){field.value='';field.placeholder='翻譯暫時失敗，請稍後按儲存重試'};alert('英文例句尚未成功翻譯，請確認網路後再按一次儲存。');if(field)field.disabled=false;return}
+  if(field)field.disabled=false;
+ }
  let item=list.find(x=>x.x.toLowerCase()===q.term.toLowerCase());
  if(!item){item={x:q.term,y:meaning,inDeck:false};list.unshift(item)}else{item.y=meaning}
- item.example=$('dictionaryExample')?.value.trim()||'';
- item.exampleZh=$('dictionaryExampleZh')?.value.trim()||'';
+ item.example=example;
+ item.exampleZh=exampleZh;
  persist();renderTools();
  const encoded=encodeURIComponent(q.term);
  $('dictionaryResult').innerHTML='<div class="item"><b>'+esc(q.term)+'</b><p class="muted">已儲存至字庫。你可以加入或不加入重複練習。</p><div class="row"><button onclick="toggleDeckEntry(\''+q.type+'\',\''+encoded+'\',true)">加入重複練習</button><button class="plain" onclick="toggleDeckEntry(\''+q.type+'\',\''+encoded+'\',false)">只保留在字庫</button></div></div>';
