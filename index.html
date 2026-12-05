@@ -102,4 +102,5 @@ async function testAI(){let cfg=getAIConfig();if(!cfg.endpoint||!cfg.token){$('a
 loadAISettings();
 render();renderTools();
 initFirebase();
+let cloudRefreshAt=0;async function refreshCloudOnReturn(){if(!currentUser||!cloudReady||Date.now()-cloudRefreshAt<2500)return;cloudRefreshAt=Date.now();try{await loadCloudForUser(currentUser);render();renderTools();if(document.getElementById('list')?.classList.contains('active'))renderList()}catch(e){setCloudStatus('重新載入雲端資料失敗：'+e.message)}}document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshCloudOnReturn()});window.addEventListener('focus',refreshCloudOnReturn);
 </script></body></html>
