@@ -6,4 +6,4 @@ compatibility_date = "2026-12-05"
 enabled = true
 
 [secrets]
-required = ["GEMINI_API_KEY", "APP_TOKEN"]
+required = ["GEMINI_API_KEY", "APP_TOKEN", "GOOGLE_CLIENT_SECRET"]
