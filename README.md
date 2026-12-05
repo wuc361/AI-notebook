@@ -20,6 +20,6 @@
 網站網址： https://wuc361.github.io/AI-notebook/
 
 ## 資料與 AI 說明
-尚未設定 Firebase 時，資料仍保存在瀏覽器 localStorage。完成 Google 登入與 Firebase 設定後，錯題及學習資料會同步至 Firestore；完成 Cloudflare R2 Worker 設定後，題目照片/PDF 會保存至 R2。首次登入會遷移該裝置既有資料。設定步驟請參閱 [FIREBASE-SETUP.md](FIREBASE-SETUP.md) 與 [R2-SETUP.md](R2-SETUP.md)。
+尚未設定 Firebase 時，資料仍保存在瀏覽器 localStorage。完成 Google 登入與 Firebase 設定後，錯題及學習資料會同步至 Firestore；按下「連結 Google Drive」並授權後，題目照片/PDF 會自動保存至使用者 Drive 的「拾分AI錯題本」資料夾。既有本機照片會在授權後上傳；既有 R2 照片可在舊 Worker 仍可用時讀取並逐步複製至 Drive，確認遷移前不會刪除 R2 原檔。設定步驟請參閱 [FIREBASE-SETUP.md](FIREBASE-SETUP.md) 與 [GOOGLE-DRIVE-SETUP.md](GOOGLE-DRIVE-SETUP.md)。
 OCR 使用 Tesseract.js CDN，須連線網路；數學符號辨識後請自行核對。
 AI 前端介面及後端 Worker 程式已加入，但必須依照 [AI-SETUP.md](AI-SETUP.md) 部署 Cloudflare Worker、設定 Gemini API Key 與 APP_TOKEN，網站才會真正啟用 AI 解題。Gemini API 使用額度及費用依 Google 當下政策而定。
