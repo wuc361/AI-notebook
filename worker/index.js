@@ -30,74 +30,6 @@ async function verifyFirebaseToken(token,projectId){
  }catch(e){return null}
 }
 
-function b64encode(bytes){let s="";for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(s)}
-function b64decode(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0))}
-async function driveTokenKey(env){const material=new TextEncoder().encode(String(env.GOOGLE_CLIENT_SECRET||"")+"|shifen-notebook-drive-token-v1");const digest=await crypto.subtle.digest("SHA-256",material);return crypto.subtle.importKey("raw",digest,{name:"AES-GCM"},false,["encrypt","decrypt"])}
-async function storeDriveRefreshToken(env,uid,refreshToken){const iv=crypto.getRandomValues(new Uint8Array(12)),key=await driveTokenKey(env),plain=new TextEncoder().encode(JSON.stringify({refreshToken,updatedAt:Date.now()})),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,plain);await env.SHIFEN_FILES.put("private/oauth/drive/"+uid+".json",JSON.stringify({v:1,iv:b64encode(iv),data:b64encode(new Uint8Array(cipher))}),{httpMetadata:{contentType:"application/json"}})}
-async function readDriveRefreshToken(env,uid){const object=await env.SHIFEN_FILES.get("private/oauth/drive/"+uid+".json");if(!object)return null;const record=await object.json();if(record.v!==1)throw Error("Google Drive 授權資料格式不支援");const key=await driveTokenKey(env),plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64decode(record.iv)},key,b64decode(record.data));return JSON.parse(new TextDecoder().decode(plain)).refreshToken||null}
-async function handleDriveOAuth(request,env,url,headers,origin){
- if(!env.SHIFEN_FILES)return json({error:"R2 尚未綁定 SHIFEN_FILES，請先確認 Worker 的 R2 bucket binding。"},503,headers);
- if(!env.GOOGLE_CLIENT_SECRET)return json({error:"Worker 尚未設定 GOOGLE_CLIENT_SECRET。"},503,headers);
- if(!env.FIREBASE_PROJECT_ID)return json({error:"Worker 尚未設定 FIREBASE_PROJECT_ID。"},503,headers);
- if(request.headers.get("X-Requested-With")!=="XmlHttpRequest")return json({error:"授權請求來源驗證失敗"},403,headers);
- const identity=await verifyFirebaseToken(request.headers.get("X-Firebase-ID-Token")||"",env.FIREBASE_PROJECT_ID);
- if(!identity||!identity.emailVerified||identity.email!=="k.k.nunu@gmail.com")return json({error:"請先使用主要 Google 帳號登入拾分。"},401,headers);
- const key="private/oauth/drive/"+identity.uid+".json";
- if(request.method==="POST"&&url.pathname==="/api/drive/oauth/callback"){
-  try{
-   const body=await request.json(),code=String(body.code||"");
-   if(!code||code.length>4096)return json({error:"Google 授權碼無效，請重新授權。"},400,headers);
-   const form=new URLSearchParams({code,client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808ivs33qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:"postmessage",grant_type:"authorization_code"});
-   const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
-   const tokens=await response.json();
-   if(!response.ok||!tokens.access_token)return json({error:tokens.error_description||tokens.error||"Google 授權碼交換失敗。"},400,headers);
-   let refreshToken=tokens.refresh_token||null;
-   if(!refreshToken){try{refreshToken=await readDriveRefreshToken(env,identity.uid)}catch(e){}}
-   if(!refreshToken)return json({error:"Google 沒有回傳長期授權憑證。請至 Google 帳戶的第三方連線設定，撤銷「拾分」存取權，再回到網站重新連結 Google Drive。"},409,headers);
-   await storeDriveRefreshToken(env,identity.uid,refreshToken);
-   return json({ok:true,access_token:tokens.access_token,expires_in:Number(tokens.expires_in)||3600},200,headers);
-  }catch(e){return json({error:e?.message||"Google 授權處理失敗"},500,headers)}
- }
- if(request.method==="GET"&&url.pathname==="/api/drive/token"){
-  try{
-   const refreshToken=await readDriveRefreshToken(env,identity.uid);
-   if(!refreshToken)return json({error:"尚未完成 Google Drive 長期授權，請按「授權／連結 Google Drive」。"},404,headers);
-   const form=new URLSearchParams({client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808ivs33qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:"refresh_token"});
-   const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
-   const tokens=await response.json();
-   if(!response.ok||!tokens.access_token){if(tokens.error==="invalid_grant")await env.SHIFEN_FILES.delete(key);return json({error:tokens.error_description||tokens.error||"Google Drive 權杖更新失敗，請重新授權。"},401,headers)}
-   return json({access_token:tokens.access_token,expires_in:Number(tokens.expires_in)||3600},200,headers);
-  }catch(e){return json({error:e?.message||"讀取 Google Drive 授權失敗"},500,headers)}
- }
- return json({error:"不支援的 Google Drive 授權操作"},405,headers);
-}
-
-async function handleFiles(request,env,url,headers){
- if(!env.SHIFEN_FILES)return json({error:"R2 尚未綁定：請在 Cloudflare Worker 加入 SHIFEN_FILES R2 bucket binding"},503,headers);
- if(!env.FIREBASE_PROJECT_ID)return json({error:"Worker 尚未設定 FIREBASE_PROJECT_ID"},503,headers);
- const identity=await verifyFirebaseToken(request.headers.get("X-Firebase-ID-Token")||"",env.FIREBASE_PROJECT_ID);
- if(!identity)return json({error:"Google 登入憑證無效或已過期，請重新登入"},401,headers);
- if(request.method==="POST"&&url.pathname==="/api/files/upload"){
-  try{
-   const body=await request.json(),recordId=String(body.recordId||""),dataUrl=String(body.dataUrl||""),comma=dataUrl.indexOf(","),mime=dataUrl.slice(5,comma),encoded=dataUrl.slice(comma+1);
-   if(!/^[A-Za-z0-9_-]{1,100}$/.test(recordId))return json({error:"錯題編號格式不正確"},400,headers);
-   if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(mime)||!encoded||[...encoded].some(c=>!"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=".includes(c)))return json({error:"只支援 JPG、PNG、WebP 圖片與 PDF"},400,headers);
-   const raw=atob(encoded);if(raw.length>8*1024*1024)return json({error:"單一檔案上限為 8 MB"},413,headers);
-   const key=identity.uid+"/questions/"+recordId,bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-   await env.SHIFEN_FILES.put(key,bytes,{httpMetadata:{contentType:mime}});
-   return json({ok:true,key,size:bytes.length,contentType:mime},200,headers);
-  }catch(e){return json({error:e?.message||"上傳檔案失敗"},500,headers)}
- }
- const key=url.searchParams.get("key")||"";
- if(!key||!key.startsWith(identity.uid+"/questions/")||key.includes(".."))return json({error:"沒有權限存取此檔案"},403,headers);
- if(request.method==="GET"&&url.pathname==="/api/files"){
-  const object=await env.SHIFEN_FILES.get(key);if(!object)return json({error:"找不到雲端題目檔案"},404,headers);
-  const h=new Headers(headers);h.set("Content-Type",object.httpMetadata?.contentType||"application/octet-stream");h.set("Cache-Control","private, no-store");h.set("Content-Length",String(object.size));
-  return new Response(object.body,{status:200,headers:h});
- }
- if(request.method==="DELETE"&&url.pathname==="/api/files"){await env.SHIFEN_FILES.delete(key);return json({ok:true},200,headers)}
- return json({error:"不支援的檔案操作"},405,headers);
-}
 export default {
  async fetch(request,env){
   const origin=request.headers.get("Origin")||"",headers=cors(origin);
@@ -106,12 +38,6 @@ export default {
   const url=new URL(request.url);
   if(url.pathname==="/api/health"&&request.method==="GET"){
    return json({ok:true,model:MODEL},200,headers);
-  }
-  if(url.pathname.startsWith("/api/drive/")){
-   return handleDriveOAuth(request,env,url,headers,origin);
-  }
-  if(url.pathname.startsWith("/api/files")){
-   return handleFiles(request,env,url,headers);
   }
   if(url.pathname!=="/api/ai"||request.method!=="POST")return json({error:"找不到此 API 路徑"},404,headers);
   if(!env.GEMINI_API_KEY)return json({error:"後端尚未設定 GEMINI_API_KEY"},503,headers);
