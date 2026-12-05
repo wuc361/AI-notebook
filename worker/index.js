@@ -47,7 +47,7 @@ async function handleDriveOAuth(request,env,url,headers,origin){
   try{
    const body=await request.json(),code=String(body.code||"");
    if(!code||code.length>4096)return json({error:"Google 授權碼無效，請重新授權。"},400,headers);
-   const form=new URLSearchParams({code,client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808ivs33qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:origin,grant_type:"authorization_code"});
+   const form=new URLSearchParams({code,client_id:env.GOOGLE_OAUTH_CLIENT_ID||"259494405980-07o89n6d77af2isnml808ivs33qlonb0.apps.googleusercontent.com",client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:"postmessage",grant_type:"authorization_code"});
    const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
    const tokens=await response.json();
    if(!response.ok||!tokens.access_token)return json({error:tokens.error_description||tokens.error||"Google 授權碼交換失敗。"},400,headers);
