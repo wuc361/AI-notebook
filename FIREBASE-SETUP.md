@@ -1,6 +1,6 @@
 # 拾分｜Firebase Google 登入與雲端同步設定
 
-本專案使用 Firebase Authentication（Google 登入）、Cloud Firestore（題目與學習資料）及 Cloud Storage for Firebase（題目照片、PDF）。
+本專案使用 Firebase Authentication（Google 登入）與 Cloud Firestore（題目與學習資料）；題目照片與 PDF 改由 Cloudflare R2 私有儲存桶保存，避免使用 Firebase Storage。
 
 ## 1. 建立 Firebase 專案與 Web App
 
@@ -26,17 +26,9 @@ Firebase Web API key 是前端識別設定，不是服務帳戶私密金鑰；�
 
 資料路徑會使用 `users/{Google UID}/records` 和 `users/{Google UID}/app/state`。規則只允許登入者讀寫自己的 UID 範圍。
 
-## 4. 建立 Cloud Storage（照片與 PDF）
+## 4. 題目照片與 PDF 儲存
 
-1. Firebase Console → Storage → Get started，建立預設 bucket。
-2. 開啟 Storage → Rules，貼上本專案 `storage.rules` 並 Publish。
-3. 確認 `index.html` 的 `storageBucket` 完全照抄 Firebase Web App 設定，不要自行猜測 bucket 網域。
-
-**重要帳務提醒：**截至 2026 年，Cloud Storage for Firebase 必須使用 Blaze 即付即用方案並連結 Cloud Billing 帳戶；即使實際用量可能落在免費額度內，仍須先連結帳單帳戶。若目前沒有可連結的 Cloud Billing 帳戶，Google 登入與 Firestore 文字資料同步仍可先啟用，但照片/PDF 雲端上傳會失敗，必須等 Storage 可用後再完成照片遷移。請先設定預算通知並查看官方價格，不要在不了解費用前升級。
-
-官方說明：
-- https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024
-- https://firebase.google.com/docs/storage/web/start
+照片與 PDF 已改由 Cloudflare R2 處理，不需要啟用 Firebase Storage，也不需要為 Firebase Storage 連結 Blaze Cloud Billing。請依照 [R2-SETUP.md](R2-SETUP.md) 建立 R2 bucket 並設定 Cloudflare Worker。
 
 ## 5. 部署網站並測試
 
