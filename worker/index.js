@@ -26,7 +26,7 @@ async function verifyFirebaseToken(token,projectId){
   const jwk=firebaseJwksCache.keys.find(k=>k.kid===header.kid);if(!jwk)return null;
   const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
   const signed=new TextEncoder().encode(parts[0]+"."+parts[1]);
-  return await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,b64url(parts[2]),signed)?{uid:claims.sub}:null;
+  return await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,b64url(parts[2]),signed)?{uid:claims.sub,email:String(claims.email||"").toLowerCase(),emailVerified:claims.email_verified===true}:null;
  }catch(e){return null}
 }
 async function handleFiles(request,env,url,headers){
@@ -62,7 +62,6 @@ export default {
   if(origin&&!ALLOWED_ORIGINS.has(origin)&&origin!=="http://localhost:8000"&&origin!=="http://127.0.0.1:8000")return json({error:"不允許的網站來源"},403,headers);
   const url=new URL(request.url);
   if(url.pathname==="/api/health"&&request.method==="GET"){
-   if(!env.APP_TOKEN||request.headers.get("Authorization")!=="Bearer "+env.APP_TOKEN)return json({error:"存取碼錯誤"},401,headers);
    return json({ok:true,model:MODEL},200,headers);
   }
   if(url.pathname.startsWith("/api/files")){
@@ -70,8 +69,10 @@ export default {
    return handleFiles(request,env,url,headers);
   }
   if(url.pathname!=="/api/ai"||request.method!=="POST")return json({error:"找不到此 API 路徑"},404,headers);
-  if(!env.GEMINI_API_KEY||!env.APP_TOKEN)return json({error:"後端尚未設定 GEMINI_API_KEY 或 APP_TOKEN"},503,headers);
-  if(request.headers.get("Authorization")!=="Bearer "+env.APP_TOKEN)return json({error:"存取碼錯誤，請檢查 AI 設定"},401,headers);
+  if(!env.GEMINI_API_KEY)return json({error:"後端尚未設定 GEMINI_API_KEY"},503,headers);
+  if(!env.FIREBASE_PROJECT_ID)return json({error:"Worker 尚未設定 FIREBASE_PROJECT_ID"},503,headers);
+  const identity=await verifyFirebaseToken(request.headers.get("X-Firebase-ID-Token")||"",env.FIREBASE_PROJECT_ID);
+  if(!identity||!identity.emailVerified||identity.email!=="k.k.nunu@gmail.com")return json({error:"僅限主要 Google 帳號 k.k.nunu@gmail.com 使用 AI，請重新登入"},401,headers);
   const length=Number(request.headers.get("Content-Length")||0);
   if(length>15000000)return json({error:"圖片或資料過大，請縮小圖片後再試"},413,headers);
   try{
