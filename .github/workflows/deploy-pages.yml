@@ -23,6 +23,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate AI backend and page JavaScript
+        run: |
+          node --check worker/index.js
+          node - <<'NODE'
+          const fs = require('fs');
+          const { execFileSync } = require('child_process');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1]).filter(script => script.trim());
+          scripts.forEach((script, index) => {
+            const file = '/tmp/shifen-inline-' + index + '.js';
+            fs.writeFileSync(file, script);
+            execFileSync(process.execPath, ['--check', file]);
+          });
+          NODE
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
