@@ -108,7 +108,10 @@ export default {
   if(url.pathname==="/api/health"&&request.method==="GET"){
    return json({ok:true,model:MODEL},200,headers);
   }
-  if(url.pathname.startsWith("/api/drive/")){\n   return handleDriveOAuth(request,env,url,headers,origin);\n  }\n  if(url.pathname.startsWith("/api/files")){
+  if(url.pathname.startsWith("/api/drive/")){
+   return handleDriveOAuth(request,env,url,headers,origin);
+  }
+  if(url.pathname.startsWith("/api/files")){
    if(request.headers.get("Authorization")!=="Bearer "+env.APP_TOKEN)return json({error:"存取碼錯誤"},401,headers);
    return handleFiles(request,env,url,headers);
   }
