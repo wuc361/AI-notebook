@@ -123,7 +123,7 @@ function applyQuestionCrop(){if(!questionCropper)return;try{const canvas=questio
 function fileAsDataURL(file){return new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('檔案讀取失敗'));r.readAsDataURL(file)})}
 async function compressQuestionImage(file){let url=URL.createObjectURL(file);try{return await new Promise((resolve,reject)=>{let img=new Image();img.onload=()=>{let scale=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.78))};img.onerror=()=>reject(Error('照片無法讀取'));img.src=url})}finally{URL.revokeObjectURL(url)}}
 function deckKey(type){return type==='words'?'words':'hanzi'}
-function isInDeck(item){return item.inDeck!==false}
+function isInDeck(item){return item.inDeck===true}
 async function lookupDictionary(){
  const type=$('dictionaryType').value,term=$('dictionaryQuery').value.trim();
  if(!term){$('dictionaryResult').innerHTML='<div class="empty">請先輸入要查詢的內容。</div>';return}
