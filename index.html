@@ -179,7 +179,7 @@ async function lookupDictionary(){
 }
 function speakDictionaryQuery(){const q=window.currentDictionaryLookup;if(q)speak(q.term,q.type==='words'?'en-US':'zh-TW')}
 function speakDictionaryExample(){const q=window.currentDictionaryLookup,t=$('dictionaryExample')?.value.trim();if(q&&t)speak(t,q.type==='words'?'en-US':'zh-TW')}
-function saveDictionaryEntry(){
+async function saveDictionaryEntry(){
  const q=window.currentDictionaryLookup;if(!q)return;
  const list=db[deckKey(q.type)],meaning=$('dictionaryMeaning').value.trim();
  const example=$('dictionaryExample')?.value.trim()||'';
