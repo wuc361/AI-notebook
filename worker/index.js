@@ -37,12 +37,30 @@ export default {
     if(!img||!["image/jpeg","image/png","image/webp"].includes(img.mimeType)||typeof img.data!=="string"||img.data.length>9000000)continue;
     parts.push({inline_data:{mime_type:img.mimeType,data:img.data}});
    }
-   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}})});
-   const result=await response.json();
-   if(!response.ok)return json({error:result?.error?.message||"Gemini API 呼叫失敗"},502,headers);
+   const requestBody=JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}});
+   const models=[MODEL,"gemini-3.5-flash-lite"];
+   let result=null,usedModel=MODEL,lastError="",lastStatus=502;
+   for(let mi=0;mi<models.length;mi++){
+    usedModel=models[mi];
+    for(let attempt=0;attempt<(mi===0?2:1);attempt++){
+     let response;
+     try{
+      response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+usedModel+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},body:requestBody});
+      result=await response.json();
+     }catch(e){lastError=e?.message||"連線 Gemini API 失敗";lastStatus=502;continue}
+     if(response.ok)break;
+     lastStatus=response.status;lastError=result?.error?.message||"Gemini API 呼叫失敗";
+     const temporary=[429,500,502,503,504].includes(response.status);
+     if(!temporary) return json({error:lastError,status:response.status,model:usedModel},response.status>=400&&response.status<500?response.status:502,headers);
+     if(mi===0&&attempt===0)await new Promise(resolve=>setTimeout(resolve,1200));
+    }
+    if(result&&result.candidates?.[0]?.content?.parts?.some(x=>x.text))break;
+    result=null;
+   }
+   if(!result)return json({error:"Gemini 主要模型目前繁忙，已嘗試重試並切換備援模型仍未成功。最後錯誤："+lastError,status:lastStatus,modelsTried:models},503,headers);
    const text=(result?.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("\n").trim();
    if(!text)return json({error:"AI 沒有產生文字，可能是題目不完整或內容遭安全政策阻擋"},502,headers);
-   return json({text,model:MODEL},200,headers);
+   return json({text,model:usedModel},200,headers);
   }catch(e){return json({error:e?.message||"伺服器處理失敗"},500,headers)}
  }
 };
