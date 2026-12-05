@@ -1,6 +1,6 @@
 # 拾分｜Firebase Google 登入與雲端同步設定
 
-本專案使用 Firebase Authentication（Google 登入）與 Cloud Firestore（題目與學習資料）；題目照片與 PDF 改由 Cloudflare R2 私有儲存桶保存，避免使用 Firebase Storage。
+本專案使用 Firebase Authentication（Google 登入）與 Cloud Firestore（題目與學習資料）；題目照片與 PDF 儲存在使用者自己的 Google Drive，不需要 Firebase Storage 或 Cloudflare R2 作為新檔案儲存服務。
 
 ## 1. 建立 Firebase 專案與 Web App
 
