@@ -1,6 +1,6 @@
 # 拾分 AI 解題後端設定
 
-網站部署在 GitHub Pages；AI 金鑰不能放在公開的前端。本資料夾提供 Cloudflare Worker 後端，透過 Google Gemini API 進行圖片理解、解題、手寫批改、類似題生成及追問。
+網站部署在 GitHub Pages；AI 金鑰不能放在公開的前端。本資料夾提供 Cloudflare Worker 後端，透過 Google Gemini API（gemini-3.8-flash） 進行圖片理解、解題、手寫批改、類似題生成及追問。
 
 ## 需要準備
 1. 一個 Cloudflare 帳號（Workers & Pages）。
