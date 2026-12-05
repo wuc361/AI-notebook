@@ -1,4 +1,5 @@
 name: Deploy static site to GitHub Pages
+# Trigger a fresh run when recovering from a duplicate github-pages artifact.
 
 on:
   push:
