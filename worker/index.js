@@ -1,22 +1,4 @@
 const MODEL = "gemini-3.8-flash";
-const GUEST_DAILY_LIMIT = 50;
-function taipeiDayKey(){
- const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
- const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
- return v.year+"-"+v.month+"-"+v.day;
-}
-async function consumeGuestDailyLimit(env){
- if(!env.GUEST_USAGE?.idFromName)throw new Error("Missing GUEST_USAGE Durable Object binding");
- const id=env.GUEST_USAGE.idFromName("guest-ai-global");
- const stub=env.GUEST_USAGE.get(id);
- const response=await stub.fetch("https://guest-usage.internal/increment",{
-  method:"POST",
-  headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({day:taipeiDayKey(),limit:GUEST_DAILY_LIMIT})
- });
- if(!response.ok)throw new Error("Guest quota counter unavailable");
- return await response.json();
-}
 // Best-effort fallback limiter for deployments without a Cloudflare rate-limit binding.
 const localRateBuckets = new Map();
 function allowGuestRequest(ip) {
@@ -71,14 +53,6 @@ export default {
   if(url.pathname!=="/api/ai"||request.method!=="POST")return json({error:"找不到此 API 路徑"},404,headers);
   if(!env.GEMINI_API_KEY)return json({error:"後端尚未設定 GEMINI_API_KEY"},503,headers);
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-  // Configure an AI_RATE_LIMITER binding in Cloudflare for an edge-enforced limit.
-  // The in-memory fallback is best-effort and resets when the Worker isolate is recycled.
-  if(env.AI_RATE_LIMITER?.limit){
-   const limit=await env.AI_RATE_LIMITER.limit({key:ip});
-   if(!limit.success)return json({error:"目前使用 AI 的人較多，請稍候一分鐘再試。"},429,headers);
-  }else if(!allowGuestRequest(ip)){
-   return json({error:"單一網路每分鐘最多可提出 10 次 AI 請求，請稍候再試。"},429,headers);
-  }
   const length=Number(request.headers.get("Content-Length")||0);
   if(length>15000000)return json({error:"圖片或資料過大，請縮小圖片後再試"},413,headers);
   try{
@@ -98,12 +72,14 @@ export default {
    const authHeader=request.headers.get("Authorization")||"",firebaseToken=authHeader.startsWith("Bearer ")?authHeader.slice(7):request.headers.get("X-Firebase-ID-Token")||"";
    const verifiedUser=firebaseToken?await verifyFirebaseToken(firebaseToken,env.FIREBASE_PROJECT_ID||"shifen-notebook"):null;
    const isGuest=!verifiedUser;
-   let guestUsage=null;
+   // Lightweight burst protection applies only to guests; signed-in users have no usage cap.
    if(isGuest){
-    let quota;
-    try{quota=await consumeGuestDailyLimit(env)}catch(e){return json({error:"訪客共用額度暫時無法確認，請稍後再試"},503,headers)}
-    if(!quota.allowed)return json({error:"今日所有未登入訪客的 AI 解題共用額度（50 則）已用完，請於台灣時間明天 00:00 後再試。",guestUsage:{used:quota.used,limit:GUEST_DAILY_LIMIT}},429,headers);
-    guestUsage={used:quota.used,limit:GUEST_DAILY_LIMIT};
+    if(env.AI_RATE_LIMITER?.limit){
+     const limit=await env.AI_RATE_LIMITER.limit({key:ip});
+     if(!limit.success)return json({error:"目前使用 AI 的人較多，請稍候一分鐘再試。"},429,headers);
+    }else if(!allowGuestRequest(ip)){
+     return json({error:"單一網路每分鐘最多可提出 10 次 AI 請求，請稍候再試。"},429,headers);
+    }
    }
    const requestBody=JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}});
    const models=[MODEL,"gemini-3.5-flash-lite"];
@@ -128,29 +104,7 @@ export default {
    if(!result)return json({error:"Gemini 主要模型目前繁忙，已嘗試重試並切換備援模型仍未成功。最後錯誤："+lastError,status:lastStatus,modelsTried:models},503,headers);
    const text=(result?.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("\n").trim();
    if(!text)return json({error:"AI 沒有產生文字，可能是題目不完整或內容遭安全政策阻擋"},502,headers);
-   return json({text,model:usedModel,...(guestUsage?{guestUsage}: {})},200,headers);
+   return json({text,model:usedModel},200,headers);
   }catch(e){return json({error:e?.message||"伺服器處理失敗"},500,headers)}
  }
 };
-
-// Durable Object: one strongly consistent counter shared by every unauthenticated visitor.
-export class GuestUsageCounter {
- constructor(ctx,env){this.ctx=ctx;this.env=env;}
- async fetch(request){
-  if(request.method!=="POST"||new URL(request.url).pathname!=="/increment")return new Response("Not found",{status:404});
-  let input;
-  try{input=await request.json();}catch(e){return Response.json({error:"Invalid request"},{status:400});}
-  const day=String(input.day||""),limit=Math.max(1,Math.min(1000,Number(input.limit)||50));
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return Response.json({error:"Invalid day"},{status:400});
-  const result=await this.ctx.storage.transaction(async txn=>{
-   const storedDay=await txn.get("day");
-   let used=storedDay===day?Number(await txn.get("used")||0):0;
-   if(used>=limit)return {allowed:false,used};
-   used+=1;
-   await txn.put("day",day);
-   await txn.put("used",used);
-   return {allowed:true,used};
-  });
-  return Response.json(result,{headers:{"Cache-Control":"no-store"}});
- }
-}
