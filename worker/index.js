@@ -1,4 +1,15 @@
 const MODEL = "gemini-3.8-flash";
+// Best-effort fallback limiter for deployments without a Cloudflare rate-limit binding.
+const localRateBuckets = new Map();
+function allowGuestRequest(ip) {
+ const now=Date.now(), key=ip||"unknown";
+ let bucket=localRateBuckets.get(key);
+ if(!bucket||now-bucket.start>=60000) bucket={start:now,count:0};
+ bucket.count++;
+ localRateBuckets.set(key,bucket);
+ if(localRateBuckets.size>5000){for(const [k,v] of localRateBuckets)if(now-v.start>=60000)localRateBuckets.delete(k);}
+ return bucket.count<=10;
+}
 const ALLOWED_ORIGINS = new Set(["https://wuc361.github.io"]);
 function cors(origin) {
   const allowed = ALLOWED_ORIGINS.has(origin) || origin === "http://localhost:8000" || origin === "http://127.0.0.1:8000";
@@ -41,17 +52,28 @@ export default {
   }
   if(url.pathname!=="/api/ai"||request.method!=="POST")return json({error:"找不到此 API 路徑"},404,headers);
   if(!env.GEMINI_API_KEY)return json({error:"後端尚未設定 GEMINI_API_KEY"},503,headers);
-  if(!env.FIREBASE_PROJECT_ID)return json({error:"Worker 尚未設定 FIREBASE_PROJECT_ID"},503,headers);
-  const identity=await verifyFirebaseToken(request.headers.get("X-Firebase-ID-Token")||"",env.FIREBASE_PROJECT_ID);
-  if(!identity||!identity.emailVerified||identity.email!=="k.k.nunu@gmail.com")return json({error:"僅限主要 Google 帳號 k.k.nunu@gmail.com 使用 AI，請重新登入"},401,headers);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  // Configure an AI_RATE_LIMITER binding in Cloudflare for an edge-enforced limit.
+  // The in-memory fallback is best-effort and resets when the Worker isolate is recycled.
+  if(env.AI_RATE_LIMITER?.limit){
+   const limit=await env.AI_RATE_LIMITER.limit({key:ip});
+   if(!limit.success)return json({error:"目前使用 AI 的人較多，請稍候一分鐘再試。"},429,headers);
+  }else if(!allowGuestRequest(ip)){
+   return json({error:"單一網路每分鐘最多可提出 10 次 AI 請求，請稍候再試。"},429,headers);
+  }
   const length=Number(request.headers.get("Content-Length")||0);
   if(length>15000000)return json({error:"圖片或資料過大，請縮小圖片後再試"},413,headers);
   try{
-   const p=await request.json(),actions=new Set(["solve","check","similar","chat"]);
+   const rawBody=await request.text();
+   if(new TextEncoder().encode(rawBody).length>15000000)return json({error:"圖片或資料過大，請縮小圖片後再試"},413,headers);
+   const p=JSON.parse(rawBody),actions=new Set(["solve","check","similar","chat"]);
    if(!actions.has(p.action))return json({error:"不支援的 AI 任務"},400,headers);
    if(!p.question&&!(p.images&&p.images.length))return json({error:"請提供題目文字或圖片"},400,headers);
+   if(typeof p.question!=="string"||p.question.length>12000||String(p.followup||"").length>4000||String(p.myWork||"").length>8000||String(p.answer||"").length>8000)return json({error:"輸入內容過長，請縮短題目或作答內容"},413,headers);
+   if(p.images!==undefined&&!Array.isArray(p.images))return json({error:"圖片資料格式不正確"},400,headers);
+   if((p.images||[]).length>2)return json({error:"一次最多上傳兩張圖片"},400,headers);
    const parts=[{text:promptFor(p)}];
-   for(const img of (p.images||[]).slice(0,2)){
+   for(const img of (p.images||[])){
     if(!img||!["image/jpeg","image/png","image/webp"].includes(img.mimeType)||typeof img.data!=="string"||img.data.length>9000000)continue;
     parts.push({inline_data:{mime_type:img.mimeType,data:img.data}});
    }
