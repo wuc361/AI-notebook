@@ -1,8 +1,44 @@
 const MODEL = "gemini-3.8-flash";
+const GUEST_DAILY_LIMIT = 50;
+const guestDailyUsage = new Map();
+function taipeiDayKey(){
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+ const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+ return v.year+"-"+v.month+"-"+v.day;
+}
+async function consumeGuestDailyLimit(env){
+ const day=taipeiDayKey(),key="guest-ai:shared:"+day;
+ // Configure a Cloudflare KV namespace binding named GUEST_USAGE to persist the shared counter.
+ if(env.GUEST_USAGE?.get&&env.GUEST_USAGE?.put){
+  const used=Number(await env.GUEST_USAGE.get(key)||0);
+  if(used>=GUEST_DAILY_LIMIT)return {allowed:false,used};
+  const next=used+1;
+  await env.GUEST_USAGE.put(key,String(next),{expirationTtl:172800});
+  return {allowed:true,used:next};
+ }
+ // Best-effort fallback only; this counter is shared by visitors in the same Worker isolate.
+ const used=guestDailyUsage.get(key)||0;
+ if(used>=GUEST_DAILY_LIMIT)return {allowed:false,used};
+ const next=used+1;
+ guestDailyUsage.set(key,next);
+ if(guestDailyUsage.size>10000){for(const k of guestDailyUsage.keys())if(!k.includes(day))guestDailyUsage.delete(k);}
+ return {allowed:true,used:next};
+}
+// Best-effort fallback limiter for deployments without a Cloudflare rate-limit binding.
+const localRateBuckets = new Map();
+function allowGuestRequest(ip) {
+ const now=Date.now(), key=ip||"unknown";
+ let bucket=localRateBuckets.get(key);
+ if(!bucket||now-bucket.start>=60000) bucket={start:now,count:0};
+ bucket.count++;
+ localRateBuckets.set(key,bucket);
+ if(localRateBuckets.size>5000){for(const [k,v] of localRateBuckets)if(now-v.start>=60000)localRateBuckets.delete(k);}
+ return bucket.count<=10;
+}
 const ALLOWED_ORIGINS = new Set(["https://wuc361.github.io"]);
 function cors(origin) {
   const allowed = ALLOWED_ORIGINS.has(origin) || origin === "http://localhost:8000" || origin === "http://127.0.0.1:8000";
-  return {"Access-Control-Allow-Origin":allowed?origin:"https://wuc361.github.io","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type, X-Firebase-ID-Token, X-Requested-With","Access-Control-Max-Age":"86400","Vary":"Origin"};
+  return {"Access-Control-Allow-Origin":allowed?origin:"https://wuc361.github.io","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type, X-Firebase-ID-Token, X-Requested-With, X-Guest-ID","Access-Control-Max-Age":"86400","Vary":"Origin"};
 }
 function json(data,status,headers){return new Response(JSON.stringify(data),{status,headers:{...headers,"Content-Type":"application/json; charset=utf-8"}})}
 function promptFor(p){
@@ -41,19 +77,38 @@ export default {
   }
   if(url.pathname!=="/api/ai"||request.method!=="POST")return json({error:"找不到此 API 路徑"},404,headers);
   if(!env.GEMINI_API_KEY)return json({error:"後端尚未設定 GEMINI_API_KEY"},503,headers);
-  if(!env.FIREBASE_PROJECT_ID)return json({error:"Worker 尚未設定 FIREBASE_PROJECT_ID"},503,headers);
-  const identity=await verifyFirebaseToken(request.headers.get("X-Firebase-ID-Token")||"",env.FIREBASE_PROJECT_ID);
-  if(!identity||!identity.emailVerified||identity.email!=="k.k.nunu@gmail.com")return json({error:"僅限主要 Google 帳號 k.k.nunu@gmail.com 使用 AI，請重新登入"},401,headers);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  // Configure an AI_RATE_LIMITER binding in Cloudflare for an edge-enforced limit.
+  // The in-memory fallback is best-effort and resets when the Worker isolate is recycled.
+  if(env.AI_RATE_LIMITER?.limit){
+   const limit=await env.AI_RATE_LIMITER.limit({key:ip});
+   if(!limit.success)return json({error:"目前使用 AI 的人較多，請稍候一分鐘再試。"},429,headers);
+  }else if(!allowGuestRequest(ip)){
+   return json({error:"單一網路每分鐘最多可提出 10 次 AI 請求，請稍候再試。"},429,headers);
+  }
   const length=Number(request.headers.get("Content-Length")||0);
   if(length>15000000)return json({error:"圖片或資料過大，請縮小圖片後再試"},413,headers);
   try{
-   const p=await request.json(),actions=new Set(["solve","check","similar","chat"]);
+   const rawBody=await request.text();
+   if(new TextEncoder().encode(rawBody).length>15000000)return json({error:"圖片或資料過大，請縮小圖片後再試"},413,headers);
+   const p=JSON.parse(rawBody),actions=new Set(["solve","check","similar","chat"]);
    if(!actions.has(p.action))return json({error:"不支援的 AI 任務"},400,headers);
    if(!p.question&&!(p.images&&p.images.length))return json({error:"請提供題目文字或圖片"},400,headers);
+   if(typeof p.question!=="string"||p.question.length>12000||String(p.followup||"").length>4000||String(p.myWork||"").length>8000||String(p.answer||"").length>8000)return json({error:"輸入內容過長，請縮短題目或作答內容"},413,headers);
+   if(p.images!==undefined&&!Array.isArray(p.images))return json({error:"圖片資料格式不正確"},400,headers);
+   if((p.images||[]).length>2)return json({error:"一次最多上傳兩張圖片"},400,headers);
    const parts=[{text:promptFor(p)}];
-   for(const img of (p.images||[]).slice(0,2)){
+   for(const img of (p.images||[])){
     if(!img||!["image/jpeg","image/png","image/webp"].includes(img.mimeType)||typeof img.data!=="string"||img.data.length>9000000)continue;
     parts.push({inline_data:{mime_type:img.mimeType,data:img.data}});
+   }
+   const authHeader=request.headers.get("Authorization")||"",firebaseToken=authHeader.startsWith("Bearer ")?authHeader.slice(7):request.headers.get("X-Firebase-ID-Token")||"";\n   const verifiedUser=firebaseToken?await verifyFirebaseToken(firebaseToken,env.FIREBASE_PROJECT_ID||"shifen-notebook"):null;\n   const isGuest=!verifiedUser;
+   let guestUsage=null;
+   if(isGuest){
+    let quota;
+    try{quota=await consumeGuestDailyLimit(env)}catch(e){return json({error:"訪客共用額度暫時無法確認，請稍後再試"},503,headers)}
+    if(!quota.allowed)return json({error:"今日所有未登入訪客的 AI 解題共用額度（50 則）已用完，請於台灣時間明天 00:00 後再試。",guestUsage:{used:quota.used,limit:GUEST_DAILY_LIMIT}},429,headers);
+    guestUsage={used:quota.used,limit:GUEST_DAILY_LIMIT};
    }
    const requestBody=JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}});
    const models=[MODEL,"gemini-3.5-flash-lite"];
@@ -78,7 +133,7 @@ export default {
    if(!result)return json({error:"Gemini 主要模型目前繁忙，已嘗試重試並切換備援模型仍未成功。最後錯誤："+lastError,status:lastStatus,modelsTried:models},503,headers);
    const text=(result?.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("\n").trim();
    if(!text)return json({error:"AI 沒有產生文字，可能是題目不完整或內容遭安全政策阻擋"},502,headers);
-   return json({text,model:usedModel},200,headers);
+   return json({text,model:usedModel,...(guestUsage?{guestUsage}: {})},200,headers);
   }catch(e){return json({error:e?.message||"伺服器處理失敗"},500,headers)}
  }
 };
