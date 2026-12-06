@@ -1,28 +1,21 @@
 const MODEL = "gemini-3.8-flash";
 const GUEST_DAILY_LIMIT = 50;
-const guestDailyUsage = new Map();
 function taipeiDayKey(){
  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
  return v.year+"-"+v.month+"-"+v.day;
 }
 async function consumeGuestDailyLimit(env){
- const day=taipeiDayKey(),key="guest-ai:shared:"+day;
- // Configure a Cloudflare KV namespace binding named GUEST_USAGE to persist the shared counter.
- if(env.GUEST_USAGE?.get&&env.GUEST_USAGE?.put){
-  const used=Number(await env.GUEST_USAGE.get(key)||0);
-  if(used>=GUEST_DAILY_LIMIT)return {allowed:false,used};
-  const next=used+1;
-  await env.GUEST_USAGE.put(key,String(next),{expirationTtl:172800});
-  return {allowed:true,used:next};
- }
- // Best-effort fallback only; this counter is shared by visitors in the same Worker isolate.
- const used=guestDailyUsage.get(key)||0;
- if(used>=GUEST_DAILY_LIMIT)return {allowed:false,used};
- const next=used+1;
- guestDailyUsage.set(key,next);
- if(guestDailyUsage.size>10000){for(const k of guestDailyUsage.keys())if(!k.includes(day))guestDailyUsage.delete(k);}
- return {allowed:true,used:next};
+ if(!env.GUEST_USAGE?.idFromName)throw new Error("Missing GUEST_USAGE Durable Object binding");
+ const id=env.GUEST_USAGE.idFromName("guest-ai-global");
+ const stub=env.GUEST_USAGE.get(id);
+ const response=await stub.fetch("https://guest-usage.internal/increment",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({day:taipeiDayKey(),limit:GUEST_DAILY_LIMIT})
+ });
+ if(!response.ok)throw new Error("Guest quota counter unavailable");
+ return await response.json();
 }
 // Best-effort fallback limiter for deployments without a Cloudflare rate-limit binding.
 const localRateBuckets = new Map();
@@ -139,3 +132,24 @@ export default {
   }catch(e){return json({error:e?.message||"伺服器處理失敗"},500,headers)}
  }
 };
+
+// Durable Object: one strongly consistent counter shared by every unauthenticated visitor.
+export class GuestUsageCounter {
+ constructor(ctx,env){this.ctx=ctx;this.env=env;}
+ async fetch(request){
+  if(request.method!=="POST"||new URL(request.url).pathname!=="/increment")return new Response("Not found",{status:404});
+  let input;
+  try{input=await request.json();}catch(e){return Response.json({error:"Invalid request"},{status:400});}
+  const day=String(input.day||""),limit=Math.max(1,Math.min(1000,Number(input.limit)||50));
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day))return Response.json({error:"Invalid day"},{status:400});
+  const result=await this.ctx.storage.transaction(async txn=>{
+   const storedDay=await txn.get("day");
+   let used=storedDay===day?Number(await txn.get("used")||0):0;
+   if(used>=limit)return {allowed:false,used};
+   used+=1;
+   await txn.put({day,used});
+   return {allowed:true,used};
+  });
+  return Response.json(result,{headers:{"Cache-Control":"no-store"}});
+ }
+}
