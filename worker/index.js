@@ -147,7 +147,7 @@ export class GuestUsageCounter {
    let used=storedDay===day?Number(await txn.get("used")||0):0;
    if(used>=limit)return {allowed:false,used};
    used+=1;
-   await txn.put({day,used});
+   await txn.put("day",day);\n   await txn.put("used",used);
    return {allowed:true,used};
   });
   return Response.json(result,{headers:{"Cache-Control":"no-store"}});
