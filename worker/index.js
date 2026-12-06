@@ -141,13 +141,14 @@ export class GuestUsageCounter {
   let input;
   try{input=await request.json();}catch(e){return Response.json({error:"Invalid request"},{status:400});}
   const day=String(input.day||""),limit=Math.max(1,Math.min(1000,Number(input.limit)||50));
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day))return Response.json({error:"Invalid day"},{status:400});
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return Response.json({error:"Invalid day"},{status:400});
   const result=await this.ctx.storage.transaction(async txn=>{
    const storedDay=await txn.get("day");
    let used=storedDay===day?Number(await txn.get("used")||0):0;
    if(used>=limit)return {allowed:false,used};
    used+=1;
-   await txn.put("day",day);\n   await txn.put("used",used);
+   await txn.put("day",day);
+   await txn.put("used",used);
    return {allowed:true,used};
   });
   return Response.json(result,{headers:{"Cache-Control":"no-store"}});
