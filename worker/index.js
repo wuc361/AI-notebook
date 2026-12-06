@@ -1,26 +1,28 @@
 const MODEL = "gemini-3.8-flash";
-const GUEST_DAILY_LIMIT = 5;
+const GUEST_DAILY_LIMIT = 50;
 const guestDailyUsage = new Map();
 function taipeiDayKey(){
  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
  return v.year+"-"+v.month+"-"+v.day;
 }
-async function consumeGuestDailyLimit(id,env){
- const day=taipeiDayKey(),key="guest-ai:"+day+":"+id;
- // Bind a Cloudflare KV namespace named GUEST_USAGE for persistence across Worker restarts.
+async function consumeGuestDailyLimit(env){
+ const day=taipeiDayKey(),key="guest-ai:shared:"+day;
+ // Configure a Cloudflare KV namespace binding named GUEST_USAGE to persist the shared counter.
  if(env.GUEST_USAGE?.get&&env.GUEST_USAGE?.put){
   const used=Number(await env.GUEST_USAGE.get(key)||0);
-  if(used>=GUEST_DAILY_LIMIT)return false;
-  await env.GUEST_USAGE.put(key,String(used+1),{expirationTtl:172800});
-  return true;
+  if(used>=GUEST_DAILY_LIMIT)return {allowed:false,used};
+  const next=used+1;
+  await env.GUEST_USAGE.put(key,String(next),{expirationTtl:172800});
+  return {allowed:true,used:next};
  }
- // Best-effort fallback; browser local storage also enforces the cap when KV is not configured.
+ // Best-effort fallback only; this counter is shared by visitors in the same Worker isolate.
  const used=guestDailyUsage.get(key)||0;
- if(used>=GUEST_DAILY_LIMIT)return false;
- guestDailyUsage.set(key,used+1);
+ if(used>=GUEST_DAILY_LIMIT)return {allowed:false,used};
+ const next=used+1;
+ guestDailyUsage.set(key,next);
  if(guestDailyUsage.size>10000){for(const k of guestDailyUsage.keys())if(!k.includes(day))guestDailyUsage.delete(k);}
- return true;
+ return {allowed:true,used:next};
 }
 // Best-effort fallback limiter for deployments without a Cloudflare rate-limit binding.
 const localRateBuckets = new Map();
@@ -100,12 +102,13 @@ export default {
     if(!img||!["image/jpeg","image/png","image/webp"].includes(img.mimeType)||typeof img.data!=="string"||img.data.length>9000000)continue;
     parts.push({inline_data:{mime_type:img.mimeType,data:img.data}});
    }
-   const guestId=request.headers.get("X-Guest-ID")||"";
-   if(guestId){
-    if(!/^[a-zA-Z0-9-]{16,80}$/.test(guestId))return json({error:"訪客識別資料無效，請重新整理頁面後再試"},400,headers);
-    let allowed=false;
-    try{allowed=await consumeGuestDailyLimit(guestId,env)}catch(e){return json({error:"訪客使用量暫時無法確認，請稍後再試"},503,headers)}
-    if(!allowed)return json({error:"訪客每日 AI 使用額度已達 5 次，請明天再使用；登入帳號後可使用帳號功能。"},429,headers);
+   const isGuest=!request.headers.get("Authorization")&&!request.headers.get("X-Firebase-ID-Token");
+   let guestUsage=null;
+   if(isGuest){
+    let quota;
+    try{quota=await consumeGuestDailyLimit(env)}catch(e){return json({error:"訪客共用額度暫時無法確認，請稍後再試"},503,headers)}
+    if(!quota.allowed)return json({error:"今日所有未登入訪客的 AI 解題共用額度（50 則）已用完，請於台灣時間明天 00:00 後再試。",guestUsage:{used:quota.used,limit:GUEST_DAILY_LIMIT}},429,headers);
+    guestUsage={used:quota.used,limit:GUEST_DAILY_LIMIT};
    }
    const requestBody=JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}});
    const models=[MODEL,"gemini-3.5-flash-lite"];
@@ -130,7 +133,7 @@ export default {
    if(!result)return json({error:"Gemini 主要模型目前繁忙，已嘗試重試並切換備援模型仍未成功。最後錯誤："+lastError,status:lastStatus,modelsTried:models},503,headers);
    const text=(result?.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("\n").trim();
    if(!text)return json({error:"AI 沒有產生文字，可能是題目不完整或內容遭安全政策阻擋"},502,headers);
-   return json({text,model:usedModel},200,headers);
+   return json({text,model:usedModel,...(guestUsage?{guestUsage}: {})},200,headers);
   }catch(e){return json({error:e?.message||"伺服器處理失敗"},500,headers)}
  }
 };
