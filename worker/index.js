@@ -102,7 +102,7 @@ export default {
     if(!img||!["image/jpeg","image/png","image/webp"].includes(img.mimeType)||typeof img.data!=="string"||img.data.length>9000000)continue;
     parts.push({inline_data:{mime_type:img.mimeType,data:img.data}});
    }
-   const isGuest=!request.headers.get("Authorization")&&!request.headers.get("X-Firebase-ID-Token");
+   const authHeader=request.headers.get("Authorization")||"",firebaseToken=authHeader.startsWith("Bearer ")?authHeader.slice(7):request.headers.get("X-Firebase-ID-Token")||"";\n   const verifiedUser=firebaseToken?await verifyFirebaseToken(firebaseToken,env.FIREBASE_PROJECT_ID||"shifen-notebook"):null;\n   const isGuest=!verifiedUser;
    let guestUsage=null;
    if(isGuest){
     let quota;
