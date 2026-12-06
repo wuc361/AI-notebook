@@ -1,4 +1,27 @@
 const MODEL = "gemini-3.8-flash";
+const GUEST_DAILY_LIMIT = 5;
+const guestDailyUsage = new Map();
+function taipeiDayKey(){
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+ const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+ return v.year+"-"+v.month+"-"+v.day;
+}
+async function consumeGuestDailyLimit(id,env){
+ const day=taipeiDayKey(),key="guest-ai:"+day+":"+id;
+ // Bind a Cloudflare KV namespace named GUEST_USAGE for persistence across Worker restarts.
+ if(env.GUEST_USAGE?.get&&env.GUEST_USAGE?.put){
+  const used=Number(await env.GUEST_USAGE.get(key)||0);
+  if(used>=GUEST_DAILY_LIMIT)return false;
+  await env.GUEST_USAGE.put(key,String(used+1),{expirationTtl:172800});
+  return true;
+ }
+ // Best-effort fallback; browser local storage also enforces the cap when KV is not configured.
+ const used=guestDailyUsage.get(key)||0;
+ if(used>=GUEST_DAILY_LIMIT)return false;
+ guestDailyUsage.set(key,used+1);
+ if(guestDailyUsage.size>10000){for(const k of guestDailyUsage.keys())if(!k.includes(day))guestDailyUsage.delete(k);}
+ return true;
+}
 // Best-effort fallback limiter for deployments without a Cloudflare rate-limit binding.
 const localRateBuckets = new Map();
 function allowGuestRequest(ip) {
@@ -13,7 +36,7 @@ function allowGuestRequest(ip) {
 const ALLOWED_ORIGINS = new Set(["https://wuc361.github.io"]);
 function cors(origin) {
   const allowed = ALLOWED_ORIGINS.has(origin) || origin === "http://localhost:8000" || origin === "http://127.0.0.1:8000";
-  return {"Access-Control-Allow-Origin":allowed?origin:"https://wuc361.github.io","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type, X-Firebase-ID-Token, X-Requested-With","Access-Control-Max-Age":"86400","Vary":"Origin"};
+  return {"Access-Control-Allow-Origin":allowed?origin:"https://wuc361.github.io","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type, X-Firebase-ID-Token, X-Requested-With, X-Guest-ID","Access-Control-Max-Age":"86400","Vary":"Origin"};
 }
 function json(data,status,headers){return new Response(JSON.stringify(data),{status,headers:{...headers,"Content-Type":"application/json; charset=utf-8"}})}
 function promptFor(p){
@@ -76,6 +99,13 @@ export default {
    for(const img of (p.images||[])){
     if(!img||!["image/jpeg","image/png","image/webp"].includes(img.mimeType)||typeof img.data!=="string"||img.data.length>9000000)continue;
     parts.push({inline_data:{mime_type:img.mimeType,data:img.data}});
+   }
+   const guestId=request.headers.get("X-Guest-ID")||"";
+   if(guestId){
+    if(!/^[a-zA-Z0-9-]{16,80}$/.test(guestId))return json({error:"訪客識別資料無效，請重新整理頁面後再試"},400,headers);
+    let allowed=false;
+    try{allowed=await consumeGuestDailyLimit(guestId,env)}catch(e){return json({error:"訪客使用量暫時無法確認，請稍後再試"},503,headers)}
+    if(!allowed)return json({error:"訪客每日 AI 使用額度已達 5 次，請明天再使用；登入帳號後可使用帳號功能。"},429,headers);
    }
    const requestBody=JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}});
    const models=[MODEL,"gemini-3.5-flash-lite"];
