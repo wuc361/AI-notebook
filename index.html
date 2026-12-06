@@ -55,10 +55,10 @@ button:active{transform:translateY(1px)}
 </style>
 </head>
 <body>
-<header><div class="brand"><img src="./logo.png" alt="拾分 AI 錯題本 Logo"><h1>拾分｜AI錯題本</h1></div><p>1.01的365次方＝37.8</p></header>
+<header><div class="brand"><img src="./logo.png" alt="拾分 AI 錯題本 Logo"><h1>拾分｜AI錯題本</h1></div><p>1.01³⁶⁵≈37.8</p></header>
 
 <main>
-<div class="top"><div><div class="muted">每天多努力0.01</div><strong id="today">365天之後，你會成長38倍</strong></div><button onclick="page('add')">＋ 新增錯題</button></div>
+<div class="top"><div><div class="muted">每天進步一點點</div><strong id="today">365天之後，你會成長38倍</strong></div><button onclick="page('add')">＋ 新增錯題</button></div>
 <div class="layout">
 <aside class="side">
 <button class="nav active" data-p="home" onclick="page('home')">⌂ 學習總覽</button><button class="nav" data-p="add" onclick="page('add')">📷 新增錯題</button><button class="nav" data-p="list" onclick="page('list')">📚 我的錯題本</button><button class="nav" data-p="review" onclick="page('review')">🔁 今日複習</button><button class="nav" data-p="quiz" onclick="page('quiz')">✏️ 自我測驗</button><button class="nav" data-p="insight" onclick="page('insight')">📈 弱點分析</button><button class="nav" data-p="tools" onclick="page('tools')">📖 查詢字庫</button><button class="nav" data-p="courses" onclick="page('courses')">🎬 自學課程</button><button class="nav" data-p="settings" onclick="page('settings')">⚙️ 系統設定</button>
@@ -122,7 +122,7 @@ button:active{transform:translateY(1px)}
 </section>
 <section class="page" id="settings"><div class="panel"><h3>⚙️ 系統設定</h3>
 <div class="item"><b>帳號與雲端同步</b><div id="cloudUser" class="muted" style="margin:8px 0">本機模式｜資料存在這台裝置</div><div class="row"><button id="googleLoginBtn" onclick="googleLogin()">使用 Google 登入</button><button id="googleLogoutBtn" class="plain hidden" onclick="googleLogout()">登出</button><button id="settingsDriveConnectBtn" class="light hidden" onclick="connectGoogleDrive()">授權 Google Drive</button><span id="driveStatusBadge" class="tag">尚未登入</span></div><p id="cloudStatus" class="muted" style="margin:8px 0 0">登入主要 Google 帳號後，文字會同步至雲端；題目照片會儲存至 Google Drive。</p></div>
-<hr><h3>🤖 AI 解題服務</h3><p class="muted">已連結拾分 AI 服務。使用主要 Google 帳號登入後即可使用，無須輸入 Worker 網址或存取碼。AI 金鑰由後端安全管理。</p><div class="row"><button class="light" onclick="testAI()">測試 AI 連線</button></div><p id="aiConfigStatus" class="muted">登入主要 Google 帳號後即可使用 AI。</p>
+<hr><h3>🤖 AI 解題服務</h3><p class="muted">已連結拾分 AI 服務。使用 Google 帳號登入管理。</p><div class="row"><button class="light" onclick="testAI()">測試 AI 連線</button></div><p id="aiConfigStatus" class="muted">登入主要 Google 帳號後即可使用 AI。</p>
 <hr><p class="muted">AI 產生的答案仍應核對，尤其是數學符號、題目圖片及多義語文題。</p></div></section>
 </div></div></main>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
