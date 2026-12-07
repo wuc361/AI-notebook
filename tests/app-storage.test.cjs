@@ -7,6 +7,7 @@ assert.ok(html.includes('function activeStorageOwner(){return currentUser?\'user
 assert.ok(html.includes('ShifenStorage.local.saveState(owner,snapshot)'), 'Personal app state must persist to IndexedDB');
 assert.ok(html.includes('driveStorage.saveState(snapshot)'), 'Signed-in personal state must sync to Google Drive');
 assert.ok(html.includes('driveStorage.loadState()'), 'Google Drive personal state must load');
+assert.ok(html.includes('verifyDriveIdentity()'), 'Drive account must match the signed-in Google account');
 assert.ok(html.includes('makeDrivePersonalSnapshot()'), 'Drive payload must be separate from local-only state');
 assert.ok(!html.includes("localStorage.setItem(KEY"), 'Personal data must not be written to localStorage');
 assert.ok(!html.includes("fbStore.collection('users')"), 'Personal records must not be written to Firestore');
