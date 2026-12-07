@@ -412,16 +412,14 @@ function updateGuestAIHint(){
  if(hint)hint.classList.toggle('hidden',!!currentUser);
 }
 async function askAI(action){
+ const startedAt=Date.now();
  let question=$('question').value.trim();
  if(!question&&!$('photo').files[0]&&!$('workPhoto').files[0]){$('aiStatus').textContent='請先輸入題目或上傳題目照片。';return}
  const isGuest=!currentUser;
  let reservation=null;
  if(isGuest){
   const usage=readGuestAIUsage();
-  if(usage.used>=GUEST_AI_DAILY_LIMIT){
-   $('aiStatus').textContent='今日未登入訪客的 10 則 AI 解題額度已用完，請於台灣時間明天 00:00 後再試；登入使用者不受此限制。';
-   return;
-  }
+  if(usage.used>=GUEST_AI_DAILY_LIMIT){$('aiStatus').textContent='今日未登入訪客的 10 則 AI 解題額度已用完，請於台灣時間明天 00:00 後再試；登入使用者不受此限制。';return}
   reservation=reserveGuestAIRequest();
   if(!reservation){$('aiStatus').textContent='今日未登入訪客的 10 則 AI 解題額度已用完，請明天再試。';return}
  }
@@ -429,28 +427,48 @@ async function askAI(action){
  btns.forEach(b=>b.disabled=true);
  $('aiStatus').textContent=isGuest?'正在分析題目…':'AI 正在讀題與分析，請稍候…';
  $('aiResult').classList.add('hidden');
+ const controller=new AbortController();
+ const timeoutId=setTimeout(()=>controller.abort(),120000);
  try{
+  const imageStartedAt=Date.now();
   let images=[];
   let qfile=$('photo').files[0];
   if(qfile&&qfile.type.startsWith('image/')){let qimg=await imagePayload(qfile);if(qimg)images.push(qimg)}
   let wimg=await imagePayload($('workPhoto').files[0]);if(wimg)images.push(wimg);
+  const imageMs=Date.now()-imageStartedAt;
   let payload={action,subject:$('subject').value,grade:$('grade').value,unit:$('unit').value,question,myWork:$('myWork').value,answer:$('answer').value,followup:$('aiFollowup').value,images,questionImageCount:qfile&&qfile.type.startsWith('image/')?1:0};
   let reqHeaders={'Content-Type':'application/json'};
+  const authStartedAt=Date.now();
   if(currentUser){try{reqHeaders.Authorization='Bearer '+await currentUser.getIdToken()}catch(e){throw Error('登入驗證已失效，請重新登入後再使用 AI。')}}
-  let res=await fetch(AI_ENDPOINT+'/api/ai',{method:'POST',headers:reqHeaders,body:JSON.stringify(payload)});
+  const authMs=Date.now()-authStartedAt;
+  const networkStartedAt=Date.now();
+  let res=await fetch(AI_ENDPOINT+'/api/ai',{method:'POST',headers:reqHeaders,body:JSON.stringify(payload),signal:controller.signal});
   let data=await res.json().catch(()=>({}));
-  if(!res.ok)throw Error(data.error||('服務回應錯誤（HTTP '+res.status+'）'));
+  const networkMs=Date.now()-networkStartedAt;
+  if(!res.ok){
+   let message=data.error||('服務回應錯誤（HTTP '+res.status+'）');
+   if(/User location is not supported/i.test(message))message='Google Gemini 判定 Cloudflare Worker 的對外 IP 所在地不支援 API 使用；這不是題目或帳號錯誤。請稍後重試，若持續發生需由 Google 檢查該出口 IP 地區判定。';
+   const detail=data.timings?'（Worker '+(data.timings.workerMs/1000).toFixed(1)+' 秒；Gemini '+(data.timings.geminiMs/1000).toFixed(1)+' 秒）':'';
+   throw Error(message+detail);
+  }
   if(!data.text)throw Error('AI 沒有回傳可讀取的內容');
   $('aiResult').textContent=data.text;
   $('aiResult').classList.remove('hidden');
   if(action==='solve'||action==='check')$('answer').value=data.text;
-  $('aiStatus').textContent=isGuest?'AI 分析完成。訪客模式下結果不會自動同步至雲端。':'AI 分析完成。';
+  const totalSeconds=((Date.now()-startedAt)/1000).toFixed(1);
+  const geminiSeconds=data.timings?.geminiMs!=null?(data.timings.geminiMs/1000).toFixed(1):'—';
+  const modelLabel=data.model||'Gemini';
+  $('aiStatus').textContent='AI 分析完成（總計 '+totalSeconds+' 秒；圖片處理 '+(imageMs/1000).toFixed(1)+' 秒；登入驗證 '+(authMs/1000).toFixed(1)+' 秒；後端 '+(networkMs/1000).toFixed(1)+' 秒；Gemini '+geminiSeconds+' 秒；模型 '+modelLabel+'）。'+(isGuest?'訪客模式下結果不會自動同步至雲端。':'');
   if(action==='chat')$('aiFollowup').value='';
   reservation=null;
  }catch(e){
   refundGuestAIRequest(reservation);
-  $('aiStatus').textContent='AI 服務暫時無法使用：'+e.message+'。請稍後再試。';
- }finally{btns.forEach(b=>b.disabled=false)}
+  const message=e?.name==='AbortError'?'等待 AI 回應超過 120 秒，已停止本次請求；訪客額度已退回。':e.message;
+  $('aiStatus').textContent='AI 服務暫時無法完成：'+message+'。請稍後再試。';
+ }finally{
+  clearTimeout(timeoutId);
+  btns.forEach(b=>b.disabled=false);
+ }
 }
 async function testAI(){try{let r=await fetch(AI_ENDPOINT+'/api/health',{method:'GET',cache:'no-store'}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||('HTTP '+r.status));$('aiConfigStatus').textContent='連線成功！拾分 AI 後端已就緒（'+(d.model||'AI')+'）。'+(currentUser?'Google 帳號已登入。':'訪客也可直接使用 AI 解題。')}catch(e){$('aiConfigStatus').textContent='無法連線至 AI Worker：'+e.message+'。請確認 Cloudflare Worker 已部署，且網址為 '+AI_ENDPOINT}}
 
