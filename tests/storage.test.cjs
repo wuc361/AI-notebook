@@ -71,6 +71,7 @@ async function testDriveAdapter() {
   const saved = await drive.saveState(payload);
   assert.equal(files.get(saved.id).name, 'storage-test-data.json');
   assert.ok(saved.id);
+  assert.deepEqual(await drive.loadState(saved.id), payload);
   assert.deepEqual(await drive.loadState(), payload);
   const attachment = await drive.uploadBlob(new Blob(['pdf sample'], { type: 'application/pdf' }), 'sample.pdf');
   assert.ok(attachment.id);
