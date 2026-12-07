@@ -52,3 +52,24 @@ jobs:
           if (/<script[^>]+src=/i.test(html)) throw new Error('External scripts must be loaded on demand, not at page startup');
           console.log('Guest access and client-first loading checks passed.');
           NODE
+
+      - name: Check personal storage module and test page JavaScript
+        run: |
+          node --check storage.js
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('storage-test.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1]).filter(script => script.trim());
+          if (!scripts.length) throw new Error('No inline storage test script found');
+          scripts.forEach((script, index) => {
+            const file = '/tmp/shifen-storage-test-' + index + '.js';
+            fs.writeFileSync(file, script);
+            require('child_process').execFileSync(process.execPath, ['--check', file]);
+          });
+          const storage = fs.readFileSync('storage.js', 'utf8');
+          for (const value of ['saveState', 'loadState', 'saveBlob', 'loadBlob', 'createDrive', 'uploadBlob', 'downloadBlob']) {
+            if (!storage.includes(value)) throw new Error('Missing storage API: ' + value);
+          }
+          console.log('IndexedDB / Google Drive module and test page syntax checks passed.');
+          NODE
