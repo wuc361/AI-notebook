@@ -1,0 +1,53 @@
+name: Validate 拾分 source
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check Worker JavaScript syntax
+        run: node --input-type=module --check < worker/index.js
+      - name: Check inline browser JavaScript syntax
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const { execFileSync } = require('child_process');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1]).filter(script => script.trim());
+          if (!scripts.length) throw new Error('No inline application script found');
+          scripts.forEach((script, index) => {
+            const file = '/tmp/shifen-inline-' + index + '.js';
+            fs.writeFileSync(file, script);
+            execFileSync(process.execPath, ['--check', file]);
+          });
+          console.log('Validated ' + scripts.length + ' inline script(s).');
+          NODE
+      - name: Check public guest mode and lazy loading
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const required = [
+            'GUEST_AI_DAILY_LIMIT=10',
+            '未登入使用者每日限 10 則解題額度',
+            'function ensureFirebaseSdk()',
+            'function ensureOCRLibraries',
+            'function markCloudRecordDirty'
+          ];
+          for (const value of required) {
+            if (!html.includes(value)) throw new Error('Missing expected feature: ' + value);
+          }
+          if (html.includes('PRIMARY_GOOGLE_EMAIL')) throw new Error('Single-account login restriction remains');
+          if (html.includes('firebase-storage-compat.js')) throw new Error('Unused Firebase Storage SDK should not load');
+          console.log('Guest access and client-first loading checks passed.');
+          NODE
