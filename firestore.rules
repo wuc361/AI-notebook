@@ -4,5 +4,10 @@ service cloud.firestore {
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+    // 公開自學課程：所有訪客皆可讀取，只有已登入使用者可新增、修改或刪除。
+    match /publicCourses/{courseId} {
+      allow read: if true;
+      allow create, update, delete: if request.auth != null;
+    }
   }
 }
