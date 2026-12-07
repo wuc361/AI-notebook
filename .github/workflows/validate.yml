@@ -71,3 +71,8 @@ jobs:
           }
           console.log('IndexedDB / Google Drive module and test page syntax checks passed.');
           NODE
+
+      - name: Exercise IndexedDB and Google Drive storage adapter
+        run: |
+          npm install --no-save --package-lock=false fake-indexeddb@6
+          node tests/storage.test.cjs
