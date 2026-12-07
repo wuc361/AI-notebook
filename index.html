@@ -208,7 +208,7 @@ async function initFirebase(){
    fbAuth=firebase.auth();fbStore=firebase.firestore();
    fbAuth.onAuthStateChanged(async user=>{
     currentUser=user;cloudReady=false;
-    if(user)localStorage.setItem(AUTH_HINT_KEY,'1');else localStorage.removeItem(AUTH_HINT_KEY);
+    if(user)localStorage.setItem(AUTH_HINT_KEY,'1');else localStorage.setItem(AUTH_HINT_KEY,'0');
     updateGuestAIHint();$('googleLoginBtn').classList.toggle('hidden',!!user);$('googleLogoutBtn').classList.toggle('hidden',!user);updateDriveUI();
     if(!user){setCloudStatus('訪客模式｜資料只保存在目前裝置；登入 Google 後可啟用個人雲端同步。');return}
     if(driveAuthorizationInProgress){setCloudStatus('Google 登入完成，正在確認授權…');return}
@@ -451,6 +451,9 @@ async function testAI(){try{let r=await fetch(AI_ENDPOINT+'/api/health',{method:
 document.addEventListener('paste',e=>{const items=[...(e.clipboardData?.items||[])],item=items.find(x=>x.type&&x.type.startsWith('image/'));if(!item)return;const file=item.getAsFile();if(!file)return;const namedFile=new File([file],'screen-capture-'+Date.now()+'.png',{type:file.type||'image/png'});const transfer=new DataTransfer();transfer.items.add(namedFile);$('photo').files=transfer.files;preview($('photo'),'photoView');$('status').textContent='已貼上電腦螢幕截圖，可裁切、OCR 或直接儲存。';});
 loadAISettings();
 render();renderTools();
-initFirebase();
+const savedAuthHint=localStorage.getItem(AUTH_HINT_KEY);
+if(savedAuthHint==='1'||(!savedAuthHint&&localStorage.getItem(OWNER_KEY)))initFirebase();
+else setCloudStatus('訪客模式｜不需登入即可使用；資料保存在目前裝置。登入 Google 可啟用個人雲端同步。');
+updateGuestAIHint();
 let cloudRefreshAt=0;async function refreshCloudOnReturn(){updateDriveUI();if(!currentUser||!cloudReady||cloudTimer||cloudBusy||Date.now()-cloudRefreshAt<60000)return;cloudRefreshAt=Date.now();try{await loadCloudForUser(currentUser,{syncChanges:false,hydratePhotos:true});render();renderTools();if(document.getElementById('list')?.classList.contains('active'))renderList()}catch(e){setCloudStatus('重新載入雲端資料失敗：'+e.message)}}document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshCloudOnReturn()});
 </script></body></html>
