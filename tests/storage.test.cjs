@@ -64,9 +64,12 @@ async function testDriveAdapter() {
     if (match && method === 'DELETE') { files.delete(decodeURIComponent(match[1])); return new Response(null, { status: 204 }); }
     return new Response(JSON.stringify({ error: { message: 'Unexpected mock request ' + method + ' ' + u.href } }), { status: 500 });
   };
-  const drive = ShifenStorage.createDrive(async () => 'mock-access-token');
+  const drive = ShifenStorage.createDrive(async () => 'mock-access-token', { folderName: '拾分 Storage Test', stateFileName: 'storage-test-data.json' });
+  const isolatedFolderId = await drive.folder();
+  assert.equal(files.get(isolatedFolderId).name, '拾分 Storage Test');
   const payload = { schemaVersion: 1, records: [{ id: 'r1', question: 'sample' }] };
   const saved = await drive.saveState(payload);
+  assert.equal(files.get(saved.id).name, 'storage-test-data.json');
   assert.ok(saved.id);
   assert.deepEqual(await drive.loadState(), payload);
   const attachment = await drive.uploadBlob(new Blob(['pdf sample'], { type: 'application/pdf' }), 'sample.pdf');
