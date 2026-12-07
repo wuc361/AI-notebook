@@ -49,7 +49,8 @@ jobs:
           }
           if (html.includes('PRIMARY_GOOGLE_EMAIL')) throw new Error('Single-account login restriction remains');
           if (html.includes('firebase-storage-compat.js')) throw new Error('Unused Firebase Storage SDK should not load');
-          if (/<script[^>]+src=/i.test(html)) throw new Error('External scripts must be loaded on demand, not at page startup');
+          if ([...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].some(match => match[1] !== './storage.js')) throw new Error('Only the local core storage module may load at startup; other external scripts must remain lazy-loaded');
+          if (!html.includes('<script src="./storage.js"></script>')) throw new Error('Core IndexedDB storage module must load before the application script');
           console.log('Guest access and client-first loading checks passed.');
           NODE
 
