@@ -91,7 +91,7 @@
       if (parent) clauses.push("'" + esc(parent) + "' in parents");
       if (mimeType) clauses.push("mimeType='" + mimeType + "'");
       const q = encodeURIComponent(clauses.join(' and '));
-      const response = await request('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name,mimeType,modifiedTime)&pageSize=100');
+      const response = await request('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id,name,mimeType,modifiedTime)&pageSize=100&orderBy=modifiedTime%20desc');
       const data = await response.json();
       return data.files && data.files[0] ? data.files[0] : null;
     }
@@ -127,8 +127,8 @@
         const blob = new Blob([JSON.stringify({ schemaVersion: 1, updatedAt: new Date().toISOString(), data: state })], { type: 'application/json' });
         return upload(stateFileName, blob, 'application/json', existing && existing.id);
       },
-      async loadState() {
-        const existing = await findFile(stateFileName, await folder());
+      async loadState(fileId) {
+        const existing = fileId ? { id: String(fileId) } : await findFile(stateFileName, await folder());
         if (!existing) return null;
         const response = await request('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(existing.id) + '?alt=media');
         const payload = await response.json();
