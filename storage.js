@@ -73,7 +73,9 @@
     async loadBlob(owner, blobId) { const row = await this.get(owner, 'blob:' + blobId); return row ? row.value : null; },
     async deleteBlob(owner, blobId) { return this.remove(owner, 'blob:' + blobId); }
   };
-  function createDrive(tokenProvider) {
+  function createDrive(tokenProvider, options = {}) {
+    const folderName = String(options.folderName || APP_FOLDER);
+    const stateFileName = String(options.stateFileName || STATE_FILE);
     if (typeof tokenProvider !== 'function') throw new Error('Drive token provider 必須是函式');
     async function request(url, options) {
       const token = await tokenProvider();
@@ -96,9 +98,9 @@
     let folderPromise = null;
     async function folder() {
       if (!folderPromise) folderPromise = (async () => {
-        const existing = await findFile(APP_FOLDER, null, 'application/vnd.google-apps.folder');
+        const existing = await findFile(folderName, null, 'application/vnd.google-apps.folder');
         if (existing) return existing.id;
-        const response = await request('https://www.googleapis.com/drive/v3/files?fields=id,name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: APP_FOLDER, mimeType: 'application/vnd.google-apps.folder' }) });
+        const response = await request('https://www.googleapis.com/drive/v3/files?fields=id,name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: folderName, mimeType: 'application/vnd.google-apps.folder' }) });
         const created = await response.json();
         if (!created.id) throw new Error('無法建立拾分 Google Drive 資料夾');
         return created.id;
@@ -121,12 +123,12 @@
     return {
       folder,
       async saveState(state) {
-        const existing = await findFile(STATE_FILE, await folder());
+        const existing = await findFile(stateFileName, await folder());
         const blob = new Blob([JSON.stringify({ schemaVersion: 1, updatedAt: new Date().toISOString(), data: state })], { type: 'application/json' });
-        return upload(STATE_FILE, blob, 'application/json', existing && existing.id);
+        return upload(stateFileName, blob, 'application/json', existing && existing.id);
       },
       async loadState() {
-        const existing = await findFile(STATE_FILE, await folder());
+        const existing = await findFile(stateFileName, await folder());
         if (!existing) return null;
         const response = await request('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(existing.id) + '?alt=media');
         const payload = await response.json();
