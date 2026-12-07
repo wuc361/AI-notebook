@@ -104,6 +104,7 @@ input:focus,select:focus,textarea:focus{border-color:#bd9136;box-shadow:0 0 0 3p
 
 <div class="row"><button onclick="askAI('solve')">✨ AI 解題與完整教學</button><button class="light" onclick="askAI('check')">🔍 批改我的解題過程</button><button class="light" onclick="askAI('similar')">📝 產生類似練習題</button></div>
 <p id="guestAiHint" class="muted" style="margin:8px 0">未登入使用者每日限 10 則解題額度。</p>
+<p id="aiStatus" class="muted" role="status" aria-live="polite" style="margin:8px 0">AI 解題已就緒，請輸入題目或上傳照片。</p>
 <div id="aiResult" class="answer hidden"></div>
 <label>繼續問 AI</label><textarea id="aiFollowup" placeholder="例如：有沒有更簡單的方法？"></textarea>
 <button class="light" onclick="askAI('chat')">送出追問</button>
