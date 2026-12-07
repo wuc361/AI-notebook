@@ -1,5 +1,7 @@
 # 拾分｜Google Drive 個人資料中心改版計畫
 
+> **目前實作狀態（2026-12-07）**：正式 app 已接入 IndexedDB 與 Google Drive 個人資料儲存；訪客使用本機 IndexedDB，登入者以 UID 隔離本機快取，授權 Drive 後同步個人主資料與附件。自動化語法、IndexedDB 隔離、Blob 與模擬 Drive API 測試已通過。真實 Google OAuth／使用者帳號與跨裝置操作仍需在部署後由使用者完成首次授權驗證。
+>
 ## 目標
 
 以每位登入學生自己的 Google Drive 作為個人學習資料的主要雲端儲存；未登入訪客使用瀏覽器 IndexedDB。平台不集中保存學生的個人錯題、照片、字卡或學習進度。
