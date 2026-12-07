@@ -49,5 +49,6 @@ jobs:
           }
           if (html.includes('PRIMARY_GOOGLE_EMAIL')) throw new Error('Single-account login restriction remains');
           if (html.includes('firebase-storage-compat.js')) throw new Error('Unused Firebase Storage SDK should not load');
+          if (/<script[^>]+src=/i.test(html)) throw new Error('External scripts must be loaded on demand, not at page startup');
           console.log('Guest access and client-first loading checks passed.');
           NODE
