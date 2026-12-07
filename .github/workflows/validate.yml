@@ -22,7 +22,7 @@ jobs:
           const fs = require('fs');
           const { execFileSync } = require('child_process');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+          const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]
             .map(match => match[1]).filter(script => script.trim());
           if (!scripts.length) throw new Error('No inline application script found');
           scripts.forEach((script, index) => {
