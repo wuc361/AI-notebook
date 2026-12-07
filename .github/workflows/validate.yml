@@ -59,14 +59,12 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('storage-test.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
-            .map(match => match[1]).filter(script => script.trim());
-          if (!scripts.length) throw new Error('No inline storage test script found');
-          scripts.forEach((script, index) => {
-            const file = '/tmp/shifen-storage-test-' + index + '.js';
-            fs.writeFileSync(file, script);
-            require('child_process').execFileSync(process.execPath, ['--check', file]);
-          });
+          const open = html.lastIndexOf('<script>');
+          const close = html.lastIndexOf('</script>');
+          if (open < 0 || close <= open) throw new Error('No inline storage test script found');
+          const script = html.slice(open + 8, close);
+          fs.writeFileSync('/tmp/shifen-storage-test.js', script);
+          require('child_process').execFileSync(process.execPath, ['--check', '/tmp/shifen-storage-test.js']);
           const storage = fs.readFileSync('storage.js', 'utf8');
           for (const value of ['saveState', 'loadState', 'saveBlob', 'loadBlob', 'createDrive', 'uploadBlob', 'downloadBlob']) {
             if (!storage.includes(value)) throw new Error('Missing storage API: ' + value);
