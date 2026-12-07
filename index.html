@@ -286,7 +286,8 @@ function renderCourses(){
  $('courseManagePanel')?.classList.toggle('hidden',!canManage);
  $('courseGuestHint')?.classList.toggle('hidden',canManage);
  const items=db.courses.filter(x=>(!gf||x.grade===gf)&&(!sf||x.subject===sf));
- $('courseList').innerHTML=items.map(x=>`<div class="item course-item"><div class="row"><span class="tag">${esc(x.grade)}</span><span class="tag">${esc(x.semester)}</span><span class="tag">${esc(x.subject)}</span></div><h3>${esc(x.subject)}｜${esc(x.grade)} ${esc(x.semester)}</h3><p class="muted">${esc(x.teacher||'未填寫老師')}${x.title?' ・ '+esc(x.title):''}</p><div class="row"><button onclick="openCourse('${esc(x.id)}')">▶ 開始上課</button>${canManage?'<button class="plain" onclick="removeCourse(\\''+esc(x.id)+'\\')">刪除</button>':''}</div></div>`).join('')||'<div class="empty">目前沒有符合條件的課程。</div>';
+ $('courseList').innerHTML=items.map(x=>`<div class="item course-item"><div class="row"><span class="tag">${esc(x.grade)}</span><span class="tag">${esc(x.semester)}</span><span class="tag">${esc(x.subject)}</span></div><h3>${esc(x.subject)}｜${esc(x.grade)} ${esc(x.semester)}</h3><p class="muted">${esc(x.teacher||'未填寫老師')}${x.title?' ・ '+esc(x.title):''}</p><div class="row"><button onclick="openCourse('${esc(x.id)}')">▶ 開始上課</button>${canManage?'<button class="plain" data-remove-course="'+esc(x.id)+'">刪除</button>':''}</div></div>`).join('')||'<div class="empty">目前沒有符合條件的課程。</div>';
+ $('courseList').querySelectorAll('[data-remove-course]').forEach(btn=>btn.addEventListener('click',()=>removeCourse(btn.dataset.removeCourse)));
 }
 function openCourse(id){const x=(db.courses||[]).find(v=>v.id===id);if(!x)return;const url=safeYouTubeUrl(x.url);if(!url){alert('這筆課程網址無效，請編輯或重新新增。');return}window.open(url,'_blank','noopener,noreferrer')}
 function clearCourseForm(){['courseTeacher','courseTitle','courseUrl'].forEach(id=>$(id).value='');$('courseStatus').textContent=''}
