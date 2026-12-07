@@ -77,3 +77,6 @@ jobs:
         run: |
           npm install --no-save --package-lock=false fake-indexeddb@6
           node tests/storage.test.cjs
+
+      - name: Verify application storage integration boundaries
+        run: node tests/app-storage.test.cjs
