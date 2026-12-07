@@ -85,48 +85,63 @@ export default {
    const requestBody=JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}});
    const timings={workerMs:0,authMs:0,geminiMs:0};
    const geminiStartedAt=Date.now();
-   const models=[{name:MODEL,timeoutMs:50000},{name:"gemini-3.5-flash-lite",timeoutMs:40000}];
+   // Each model gets at most two bounded attempts. Transient overload/network errors
+   // are retried briefly before moving to the fallback; total work stays below the
+   // browser's 120-second request timeout.
+   const models=[
+    {name:MODEL,timeoutMs:22000,maxAttempts:2},
+    {name:"gemini-3.5-flash-lite",timeoutMs:22000,maxAttempts:2}
+   ];
    let result=null,usedModel=MODEL,lastError="",lastStatus=502;
    const attempts=[];
-   for(let mi=0;mi<models.length;mi++){
-    const model=models[mi];usedModel=model.name;
-    const controller=new AbortController();
-    const timeoutId=setTimeout(()=>controller.abort("Gemini request timed out"),model.timeoutMs);
-    const attemptStartedAt=Date.now();
-    let response=null,body=null;
-    try{
-     response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+usedModel+":generateContent",{
-      method:"POST",
-      headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},
-      body:requestBody,
-      signal:controller.signal
-     });
-     body=await response.json().catch(()=>({}));
-     attempts.push({model:usedModel,status:response.status,durationMs:Date.now()-attemptStartedAt});
-     if(response.ok&&body?.candidates?.[0]?.content?.parts?.some(x=>x.text)){
-      result=body;
+   const transientStatuses=new Set([408,429,500,502,503,504]);
+   for(let mi=0;mi<models.length&&!result;mi++){
+    const model=models[mi];
+    for(let ai=0;ai<model.maxAttempts&&!result;ai++){
+     usedModel=model.name;
+     const controller=new AbortController();
+     const timeoutId=setTimeout(()=>controller.abort("Gemini request timed out"),model.timeoutMs);
+     const attemptStartedAt=Date.now();
+     let response=null,body=null,shouldRetry=false;
+     try{
+      response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+usedModel+":generateContent",{
+       method:"POST",
+       headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},
+       body:requestBody,
+       signal:controller.signal
+      });
+      body=await response.json().catch(()=>({}));
+      const hasText=!!body?.candidates?.[0]?.content?.parts?.some(x=>x.text);
+      const message=body?.error?.message||(response.ok?"AI 沒有回傳可讀取的文字":"Gemini API 呼叫失敗");
+      attempts.push({model:usedModel,status:response.status,durationMs:Date.now()-attemptStartedAt,error:hasText?"":String(message).slice(0,240)});
+      if(response.ok&&hasText){
+       result=body;
+       clearTimeout(timeoutId);
+       break;
+      }
+      lastStatus=response.status;
+      lastError=message;
+      shouldRetry=transientStatuses.has(response.status)||response.ok;
+      if(!response.ok&&!transientStatuses.has(response.status)){
+       clearTimeout(timeoutId);
+       timings.geminiMs=Date.now()-geminiStartedAt;
+       timings.workerMs=Date.now()-requestStartedAt;
+       return json({error:lastError,status:response.status,model:usedModel,attempts,timings},response.status>=400&&response.status<500?response.status:502,headers);
+      }
+     }catch(e){
+      const timedOut=e?.name==="AbortError"||controller.signal.aborted;
+      lastStatus=timedOut?504:502;
+      lastError=timedOut?"Gemini 回應逾時（"+Math.round(model.timeoutMs/1000)+" 秒）":(e?.message||"連線 Gemini API 失敗");
+      attempts.push({model:usedModel,status:timedOut?504:"network_error",durationMs:Date.now()-attemptStartedAt,error:String(lastError).slice(0,240)});
+      shouldRetry=true;
+     }finally{
       clearTimeout(timeoutId);
-      break;
      }
-     lastStatus=response.status;
-     lastError=body?.error?.message||(response.ok?"AI 沒有回傳可讀取的文字":"Gemini API 呼叫失敗");
-     clearTimeout(timeoutId);
-     const temporary=[429,500,502,503,504].includes(response.status);
-     // Region/location and other client errors are configuration errors, not transient failures.
-     if(!response.ok&&!temporary){
-      timings.geminiMs=Date.now()-geminiStartedAt;
-      timings.workerMs=Date.now()-requestStartedAt;
-      return json({error:lastError,status:response.status,model:usedModel,attempts,timings},response.status>=400&&response.status<500?response.status:502,headers);
+     if(!result&&shouldRetry&&ai+1<model.maxAttempts){
+      // Small jitter-free delay keeps retries bounded and avoids hammering an overloaded API.
+      await new Promise(resolve=>setTimeout(resolve,700));
      }
-     if(mi===0&&!temporary&&response.ok)continue;
-    }catch(e){
-     clearTimeout(timeoutId);
-     const timedOut=e?.name==="AbortError"||controller.signal.aborted;
-     lastStatus=504;
-     lastError=timedOut?"Gemini 回應逾時（"+Math.round(model.timeoutMs/1000)+" 秒）":(e?.message||"連線 Gemini API 失敗");
-     attempts.push({model:usedModel,status:timedOut?504:"network_error",durationMs:Date.now()-attemptStartedAt});
     }
-    // One bounded fallback attempt only; no repeated calls to the same slow model.
    }
    timings.geminiMs=Date.now()-geminiStartedAt;
    timings.workerMs=Date.now()-requestStartedAt;
