@@ -140,8 +140,9 @@ input:focus,select:focus,textarea:focus{border-color:#bd9136;box-shadow:0 0 0 3p
 </div>
 <div id="courseList"></div>
 </div>
-<div class="panel">
-<h3>＋ 新增自己的課程</h3><p class="muted">可加入不同老師、不同科目的 YouTube 影片或播放清單；儲存後會出現在上方課程列表。</p>
+<div id="courseGuestHint" class="notice">目前可免登入瀏覽全部自學課程。登入 Google 後即可新增或刪除公開課程。 <button class="light" onclick="page('settings')">前往登入</button></div>
+<div class="panel" id="courseManagePanel">
+<h3>＋ 新增公開課程</h3><p class="muted">可加入不同老師、不同科目的 YouTube 影片或播放清單；儲存後會出現在上方課程列表。</p>
 <div class="grid2">
 <div><label for="courseGrade">年級</label><select id="courseGrade"><option>國七</option><option>國八</option><option>國九</option><option>其他</option></select></div>
 <div><label for="courseSemester">學期</label><select id="courseSemester"><option>上學期</option><option>下學期</option><option>全學年</option><option>其他</option></select></div>
@@ -216,10 +217,10 @@ async function initFirebase(){
     currentUser=user;cloudReady=false;
     if(user)localStorage.setItem(AUTH_HINT_KEY,'1');else localStorage.setItem(AUTH_HINT_KEY,'0');
     updateGuestAIHint();$('googleLoginBtn').classList.toggle('hidden',!!user);$('googleLogoutBtn').classList.toggle('hidden',!user);updateDriveUI();
-    if(!user){setCloudStatus('訪客模式｜資料只保存在目前裝置；登入 Google 後可啟用個人雲端同步。');return}
+    if(!user){setCloudStatus('訪客模式｜可公開瀏覽自學課程；個人錯題與筆記保存在目前裝置。');try{await loadPublicCourses();renderCourses()}catch(e){console.warn('公開課程載入失敗',e)}return}
     if(driveAuthorizationInProgress){setCloudStatus('Google 登入完成，正在確認授權…');return}
     setCloudStatus('正在載入個人雲端資料…');
-    try{await loadCloudForUser(user);cloudReady=true;setCloudStatus('雲端同步完成。');render();renderTools()}
+    try{await loadCloudForUser(user);await loadPublicCourses({migrateLegacy:true});cloudReady=true;setCloudStatus('雲端同步完成。');render();renderTools();renderCourses()}
     catch(e){cloudReady=false;setCloudStatus('雲端載入失敗：'+e.message+'。本機資料仍保留。')}
    });
   }catch(e){firebaseInitPromise=null;setCloudStatus('登入服務暫時無法載入：'+e.message)}
@@ -233,7 +234,7 @@ function updateDriveUI(){const linked=!!(currentUser&&driveAccessToken&&Date.now
 function showDriveReconnect(){driveAccessToken=null;driveTokenExpiresAt=0;updateDriveUI()}
 function acceptDriveToken(data){if(!data?.access_token)throw Error('Google 沒有提供 Drive 存取權杖。');driveAccessToken=data.access_token;driveTokenExpiresAt=Date.now()+Math.max(60,Number(data.expires_in)||3600)*1000-60000;updateDriveUI();return driveAccessToken}
 async function requestDriveAccessToken(forceConsent=false){await ensureGoogleIdentity();return new Promise((resolve,reject)=>{try{driveTokenClient=google.accounts.oauth2.initTokenClient({client_id:DRIVE_OAUTH_CLIENT_ID,scope:DRIVE_SCOPE,include_granted_scopes:true,callback:response=>{if(response.error||!response.access_token){reject(Error(response.error_description||response.error||'Google 未提供存取權杖。'));return}try{resolve(acceptDriveToken(response))}catch(e){reject(e)}},error_callback:error=>reject(Error(error?.message||'Google 授權視窗無法開啟，請允許瀏覽器彈出視窗後重試。'))});driveTokenClient.requestAccessToken({prompt:forceConsent?'consent select_account':'select_account'})}catch(e){reject(e)}})}
-async function googleLogin(){driveAuthorizationInProgress=true;try{await initFirebase();if(!fbAuth)throw Error('登入服務尚未就緒，請稍後再試。');const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});const result=await fbAuth.signInWithPopup(p);currentUser=result.user;localStorage.setItem(AUTH_HINT_KEY,'1');await loadCloudForUser(currentUser);cloudReady=true;render();renderTools();setCloudStatus('Google 登入成功。若要同步題目照片與 PDF，請按「授權／重新授權 Google Drive」。');updateDriveUI();queueCloudSync()}catch(e){setCloudStatus('Google 登入失敗：'+e.message)}finally{driveAuthorizationInProgress=false}}
+async function googleLogin(){driveAuthorizationInProgress=true;try{await initFirebase();if(!fbAuth)throw Error('登入服務尚未就緒，請稍後再試。');const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});const result=await fbAuth.signInWithPopup(p);currentUser=result.user;localStorage.setItem(AUTH_HINT_KEY,'1');await loadCloudForUser(currentUser);await loadPublicCourses({migrateLegacy:true});cloudReady=true;render();renderTools();renderCourses();setCloudStatus('Google 登入成功。若要同步題目照片與 PDF，請按「授權／重新授權 Google Drive」。');updateDriveUI();queueCloudSync()}catch(e){setCloudStatus('Google 登入失敗：'+e.message)}finally{driveAuthorizationInProgress=false}}
 async function connectGoogleDrive(){if(!fbAuth||!currentUser){setCloudStatus('請先登入 Google 帳號。');return}driveAuthorizationInProgress=true;try{await requestDriveAccessToken(true);setCloudStatus('Google Drive 已授權，正在同步照片與資料…');await loadCloudForUser(currentUser);render();renderList();setCloudStatus('Google Drive 已連結；照片與資料同步已啟動。')}catch(e){setCloudStatus('Google Drive 授權失敗：'+e.message);showDriveReconnect()}finally{driveAuthorizationInProgress=false}}
 async function requireDriveToken(){if(driveAccessToken&&Date.now()<driveTokenExpiresAt)return driveAccessToken;showDriveReconnect();throw Error('Google Drive 存取權杖已到期，請按「授權／重新授權 Google Drive」後再同步照片。')}
 async function driveRequest(url,options={}){const token=await requireDriveToken();const res=await fetch(url,{...options,headers:{...(options.headers||{}),Authorization:'Bearer '+token}});if(res.status===401){driveAccessToken=null;driveTokenExpiresAt=0;showDriveReconnect();throw Error('Google Drive 授權已過期，請重新授權 Google Drive。')}if(!res.ok){let d={};try{d=await res.json()}catch(e){}throw Error(d.error?.message||('Google Drive 錯誤（HTTP '+res.status+'）'))}return res}
@@ -261,25 +262,49 @@ const defaultCourses=[
 { id:'yt-m8-math-2',grade:'國八',semester:'上學期',subject:'數學',teacher:'鄧強老師',title:'課程 2',url:'https://www.youtube.com/watch?v=lfJWT8fQ524&list=PLqEgk_Y6G5SlBEdltu-Eu1l3ljjRIMhN-'},
 { id:'yt-m7-bio-1',grade:'國七',semester:'上學期',subject:'生物',teacher:'張妤老師',title:'',url:'https://www.youtube.com/watch?v=LD2Ja7nV71U'}
 ];
+function publicCourseData(c,sortOrder=0){return {grade:String(c.grade||'其他'),semester:String(c.semester||'其他'),subject:String(c.subject||'其他'),teacher:String(c.teacher||''),title:String(c.title||''),url:safeYouTubeUrl(c.url),sortOrder:Number(c.sortOrder)||sortOrder}}
+async function loadPublicCourses({migrateLegacy=false}={}){
+ if(!fbStore){db.courses=defaultCourses.map(x=>({...x}));renderCourses();return}
+ try{
+  const ref=fbStore.collection('publicCourses');let snap=await ref.get();
+  if(currentUser&&migrateLegacy){
+   const existing=new Set(snap.docs.map(d=>d.id));
+   const legacy=Array.isArray(db.courses)&&db.courses.length?db.courses:(!snap.empty?[]:defaultCourses);
+   const missing=legacy.filter(c=>c&&c.id&&!existing.has(String(c.id))&&safeYouTubeUrl(c.url));
+   if(missing.length){const batch=fbStore.batch();missing.forEach((c,i)=>batch.set(ref.doc(String(c.id)),{...publicCourseData(c,Date.now()-i),id:String(c.id)}));await batch.commit();snap=await ref.get()}
+  }
+  if(snap.empty){db.courses=defaultCourses.map(x=>({...x}))}
+  else{db.courses=snap.docs.map(d=>({id:d.id,...d.data()})).filter(c=>safeYouTubeUrl(c.url)).sort((a,b)=>(Number(b.sortOrder)||0)-(Number(a.sortOrder)||0))}
+  renderCourses();
+ }catch(e){console.warn('公開課程讀取失敗',e);if(!Array.isArray(db.courses)||!db.courses.length)db.courses=defaultCourses.map(x=>({...x}));renderCourses();if($('courseStatus'))$('courseStatus').textContent='公開課程暫時無法連線，先顯示內建課程。'}
+}
 function safeYouTubeUrl(raw){try{const u=new URL(raw);return ['youtube.com','www.youtube.com','m.youtube.com','youtu.be'].includes(u.hostname)&&(/^https:$/.test(u.protocol))?u.href:''}catch(e){return ''}}
 function renderCourses(){
  if(!Array.isArray(db.courses))db.courses=defaultCourses.map(x=>({...x}));
- const gf=$('courseGradeFilter')?.value||'',sf=$('courseSubjectFilter')?.value||'';
- const items=db.courses.filter(x=>(!gf||x.grade===gf)&&(!sf||x.subject===sf));
+ const gf=$('courseGradeFilter')?.value||'',sf=$('courseSubjectFilter')?.value||'',canManage=!!currentUser;
  $('courseCount').textContent=db.courses.length+' 門課程';
- $('courseList').innerHTML=items.map(x=>'<div class="item course-item"><div class="row"><span class="tag">'+esc(x.grade)+'</span><span class="tag">'+esc(x.semester)+'</span><span class="tag">'+esc(x.subject)+'</span></div><h3>'+esc(x.subject)+'｜'+esc(x.grade)+' '+esc(x.semester)+'</h3><p class="muted">'+esc(x.teacher||'未填寫老師')+(x.title?' ・ '+esc(x.title):'')+'</p><div class="row"><button onclick="openCourse(\''+esc(x.id)+'\')">▶ 開始上課</button><button class="plain" onclick="removeCourse(\''+esc(x.id)+'\')">移除</button></div></div>').join('')||'<div class="empty">目前沒有符合條件的課程。</div>';
+ $('courseManagePanel')?.classList.toggle('hidden',!canManage);
+ $('courseGuestHint')?.classList.toggle('hidden',canManage);
+ const items=db.courses.filter(x=>(!gf||x.grade===gf)&&(!sf||x.subject===sf));
+ $('courseList').innerHTML=items.map(x=>'<div class="item course-item"><div class="row"><span class="tag">'+esc(x.grade)+'</span><span class="tag">'+esc(x.semester)+'</span><span class="tag">'+esc(x.subject)+'</span></div><h3>'+esc(x.subject)+'｜'+esc(x.grade)+' '+esc(x.semester)+'</h3><p class="muted">'+esc(x.teacher||'未填寫老師')+(x.title?' ・ '+esc(x.title):'')+'</p><div class="row"><button onclick="openCourse(\\''+esc(x.id)+'\\')">▶ 開始上課</button>'+(canManage?'<button class="plain" onclick="removeCourse(\\''+esc(x.id)+'\\')">刪除</button>':'')+'</div></div>').join('')||'<div class="empty">目前沒有符合條件的課程。</div>';
 }
 function openCourse(id){const x=(db.courses||[]).find(v=>v.id===id);if(!x)return;const url=safeYouTubeUrl(x.url);if(!url){alert('這筆課程網址無效，請編輯或重新新增。');return}window.open(url,'_blank','noopener,noreferrer')}
 function clearCourseForm(){['courseTeacher','courseTitle','courseUrl'].forEach(id=>$(id).value='');$('courseStatus').textContent=''}
-function addCourse(){
+async function addCourse(){
+ if(!currentUser||!fbStore){$('courseStatus').textContent='請先登入 Google，才能新增公開課程。';return}
  const grade=$('courseGrade').value,semester=$('courseSemester').value,subject=$('courseSubject').value,teacher=$('courseTeacher').value.trim(),title=$('courseTitle').value.trim(),url=safeYouTubeUrl($('courseUrl').value.trim());
  if(!url){$('courseStatus').textContent='請輸入有效的 YouTube 影片或播放清單網址。';return}
  if(!teacher){$('courseStatus').textContent='請填寫老師名稱。';return}
- if(!Array.isArray(db.courses))db.courses=[];
- db.courses.unshift({id:'course-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),grade,semester,subject,teacher,title,url});
- persist();renderCourses();clearCourseForm();$('courseStatus').textContent='課程已新增並儲存。';
+ const course={id:'course-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),grade,semester,subject,teacher,title,url,sortOrder:Date.now()};
+ try{await fbStore.collection('publicCourses').doc(course.id).set({...publicCourseData(course,course.sortOrder),id:course.id,createdBy:currentUser.uid});db.courses.unshift(course);persist();renderCourses();clearCourseForm();$('courseStatus').textContent='公開課程已新增。'}
+ catch(e){$('courseStatus').textContent='新增失敗：'+e.message}
 }
-function removeCourse(id){if(!confirm('確定要從課程列表移除這門課程？'))return;db.courses=(db.courses||[]).filter(x=>x.id!==id);persist();renderCourses()}
+async function removeCourse(id){
+ if(!currentUser||!fbStore){alert('請先登入 Google，才能刪除課程。');return}
+ if(!confirm('確定要從公開課程列表移除這門課程？'))return;
+ try{await fbStore.collection('publicCourses').doc(String(id)).delete();db.courses=(db.courses||[]).filter(x=>String(x.id)!==String(id));persist();renderCourses();$('courseStatus').textContent='課程已從公開列表移除。'}
+ catch(e){$('courseStatus').textContent='刪除失敗：'+e.message}
+}
 function persist(){let stored=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){stored=false;const msg='本機儲存空間可能已滿。請先備份資料，並減少保存在錯題中的大型照片或 PDF。';if($('cloudStatus'))setCloudStatus(msg);console.warn(msg,e)}cloudStateVersion++;saveCloudDirtyMeta();if(cloudReady)queueCloudSync();return stored}function page(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.p===p));if(p==='list')renderList();if(p==='review')renderReview();if(p==='insight')renderInsight();if(p==='tools')renderTools();if(p==='courses')renderCourses()}
 function due(r){return !r.mastered&&r.next<=today()}function studied(){if(!db.days.includes(today()))db.days.push(today());persist()}
 function render(){ $('today').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});$('total').textContent=db.records.length;$('due').textContent=db.records.filter(due).length;$('mastered').textContent=db.records.filter(x=>x.mastered).length;$('streak').textContent=db.days.length;$('subjectStats').innerHTML=subjects.map(s=>'<button class="subject" onclick="filterSubject(\''+s+'\')"><b>'+s+'</b><small>'+db.records.filter(r=>r.subject===s).length+' 道錯題</small></button>').join('');let a=db.records.filter(due);$('dueList').innerHTML=a.length?a.slice(0,4).map(r=>'<div class="item"><span class="tag">'+esc(r.subject)+'</span>'+esc((r.question||'僅保存題目圖片，尚未辨識文字').slice(0,90))+'</div>').join(''):'<div class="empty">今天沒有到期複習題 🎉</div>';$('recent').innerHTML=db.records.slice(0,4).map(card).join('')||'<div class="empty">還沒有錯題，新增第一題開始累積吧！</div>'}
@@ -474,10 +499,8 @@ async function testAI(){try{let r=await fetch(AI_ENDPOINT+'/api/health',{method:
 
 document.addEventListener('paste',e=>{const items=[...(e.clipboardData?.items||[])],item=items.find(x=>x.type&&x.type.startsWith('image/'));if(!item)return;const file=item.getAsFile();if(!file)return;const namedFile=new File([file],'screen-capture-'+Date.now()+'.png',{type:file.type||'image/png'});const transfer=new DataTransfer();transfer.items.add(namedFile);$('photo').files=transfer.files;preview($('photo'),'photoView');$('status').textContent='已貼上電腦螢幕截圖，可裁切、OCR 或直接儲存。';});
 loadAISettings();
-render();renderTools();
-const savedAuthHint=localStorage.getItem(AUTH_HINT_KEY);
-if(savedAuthHint==='1'||(!savedAuthHint&&localStorage.getItem(OWNER_KEY)))initFirebase();
-else setCloudStatus('訪客模式｜不需登入即可使用；資料保存在目前裝置。登入 Google 可啟用個人雲端同步。');
+render();renderTools();renderCourses();
+initFirebase();
 updateGuestAIHint();
 let cloudRefreshAt=0;async function refreshCloudOnReturn(){updateDriveUI();if(!currentUser||!cloudReady||cloudTimer||cloudBusy||Date.now()-cloudRefreshAt<60000)return;cloudRefreshAt=Date.now();try{await loadCloudForUser(currentUser,{syncChanges:false,hydratePhotos:true});render();renderTools();if(document.getElementById('list')?.classList.contains('active'))renderList()}catch(e){setCloudStatus('重新載入雲端資料失敗：'+e.message)}}document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshCloudOnReturn()});
 </script></body></html>
