@@ -43,6 +43,7 @@ async function verifyFirebaseToken(token,projectId){
 
 export default {
  async fetch(request,env){
+  const requestStartedAt=Date.now();
   const origin=request.headers.get("Origin")||"",headers=cors(origin);
   if(request.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(origin&&!ALLOWED_ORIGINS.has(origin)&&origin!=="http://localhost:8000"&&origin!=="http://127.0.0.1:8000")return json({error:"不允許的網站來源"},403,headers);
@@ -82,29 +83,58 @@ export default {
     }
    }
    const requestBody=JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:0.35,maxOutputTokens:3500}});
-   const models=[MODEL,"gemini-3.5-flash-lite"];
+   const timings={workerMs:0,authMs:0,geminiMs:0};
+   const geminiStartedAt=Date.now();
+   const models=[{name:MODEL,timeoutMs:50000},{name:"gemini-3.5-flash-lite",timeoutMs:40000}];
    let result=null,usedModel=MODEL,lastError="",lastStatus=502;
+   const attempts=[];
    for(let mi=0;mi<models.length;mi++){
-    usedModel=models[mi];
-    for(let attempt=0;attempt<(mi===0?2:1);attempt++){
-     let response;
-     try{
-      response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+usedModel+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},body:requestBody});
-      result=await response.json();
-     }catch(e){lastError=e?.message||"連線 Gemini API 失敗";lastStatus=502;continue}
-     if(response.ok)break;
-     lastStatus=response.status;lastError=result?.error?.message||"Gemini API 呼叫失敗";
+    const model=models[mi];usedModel=model.name;
+    const controller=new AbortController();
+    const timeoutId=setTimeout(()=>controller.abort("Gemini request timed out"),model.timeoutMs);
+    const attemptStartedAt=Date.now();
+    let response=null,body=null;
+    try{
+     response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+usedModel+":generateContent",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},
+      body:requestBody,
+      signal:controller.signal
+     });
+     body=await response.json().catch(()=>({}));
+     attempts.push({model:usedModel,status:response.status,durationMs:Date.now()-attemptStartedAt});
+     if(response.ok&&body?.candidates?.[0]?.content?.parts?.some(x=>x.text)){
+      result=body;
+      clearTimeout(timeoutId);
+      break;
+     }
+     lastStatus=response.status;
+     lastError=body?.error?.message||(response.ok?"AI 沒有回傳可讀取的文字":"Gemini API 呼叫失敗");
+     clearTimeout(timeoutId);
      const temporary=[429,500,502,503,504].includes(response.status);
-     if(!temporary) return json({error:lastError,status:response.status,model:usedModel},response.status>=400&&response.status<500?response.status:502,headers);
-     if(mi===0&&attempt===0)await new Promise(resolve=>setTimeout(resolve,1200));
+     // Region/location and other client errors are configuration errors, not transient failures.
+     if(!response.ok&&!temporary){
+      timings.geminiMs=Date.now()-geminiStartedAt;
+      timings.workerMs=Date.now()-requestStartedAt;
+      return json({error:lastError,status:response.status,model:usedModel,attempts,timings},response.status>=400&&response.status<500?response.status:502,headers);
+     }
+     if(mi===0&&!temporary&&response.ok)continue;
+    }catch(e){
+     clearTimeout(timeoutId);
+     const timedOut=e?.name==="AbortError"||controller.signal.aborted;
+     lastStatus=504;
+     lastError=timedOut?"Gemini 回應逾時（"+Math.round(model.timeoutMs/1000)+" 秒）":(e?.message||"連線 Gemini API 失敗");
+     attempts.push({model:usedModel,status:timedOut?504:"network_error",durationMs:Date.now()-attemptStartedAt});
     }
-    if(result&&result.candidates?.[0]?.content?.parts?.some(x=>x.text))break;
-    result=null;
+    // One bounded fallback attempt only; no repeated calls to the same slow model.
    }
-   if(!result)return json({error:"Gemini 主要模型目前繁忙，已嘗試重試並切換備援模型仍未成功。最後錯誤："+lastError,status:lastStatus,modelsTried:models},503,headers);
+   timings.geminiMs=Date.now()-geminiStartedAt;
+   timings.workerMs=Date.now()-requestStartedAt;
+   if(!result)return json({error:"Gemini 主要模型目前無法完成請求；已進行一次備援嘗試。最後錯誤："+lastError,status:lastStatus,model:usedModel,attempts,timings},503,headers);
    const text=(result?.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("\n").trim();
-   if(!text)return json({error:"AI 沒有產生文字，可能是題目不完整或內容遭安全政策阻擋"},502,headers);
-   return json({text,model:usedModel},200,headers);
+   if(!text)return json({error:"AI 沒有產生文字，可能是題目不完整或內容遭安全政策阻擋",model:usedModel,attempts,timings},502,headers);
+   timings.workerMs=Date.now()-requestStartedAt;
+   return json({text,model:usedModel,attempts,timings},200,headers);
   }catch(e){return json({error:e?.message||"伺服器處理失敗"},500,headers)}
  }
 };
