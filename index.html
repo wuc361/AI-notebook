@@ -487,7 +487,8 @@ async function askAI(action){
   if(!res.ok){
    let message=data.error||('服務回應錯誤（HTTP '+res.status+'）');
    if(/User location is not supported/i.test(message))message='Google Gemini 判定 Cloudflare Worker 的對外 IP 所在地不支援 API 使用；這不是題目或帳號錯誤。請稍後重試，若持續發生需由 Google 檢查該出口 IP 地區判定。';
-   const detail=data.timings?'（Worker '+(data.timings.workerMs/1000).toFixed(1)+' 秒；Gemini '+(data.timings.geminiMs/1000).toFixed(1)+' 秒）':'';
+   const attemptDetail=Array.isArray(data.attempts)&&data.attempts.length?'；嘗試紀錄：'+data.attempts.map((a,i)=>'#'+(i+1)+' '+(a.model||'Gemini')+' / '+(typeof a.status==='number'?'HTTP '+a.status:String(a.status||'連線錯誤'))+' / '+((Number(a.durationMs)||0)/1000).toFixed(1)+' 秒'+(a.error?'（'+String(a.error).slice(0,100)+'）':'')).join('；'):'';
+   const detail=(data.timings?'（Worker '+(data.timings.workerMs/1000).toFixed(1)+' 秒；Gemini '+(data.timings.geminiMs/1000).toFixed(1)+' 秒'+attemptDetail+'）':attemptDetail);
    throw Error(message+detail);
   }
   if(!data.text)throw Error('AI 沒有回傳可讀取的內容');
