@@ -133,7 +133,7 @@ input:focus,select:focus,textarea:focus{border-color:#bd9136;box-shadow:0 0 0 3p
 </div>
 </section><section class="page" id="courses">
 <div class="panel">
-<div class="section-heading"><div><span class="eyebrow">SELF-STUDY LIBRARY</span><h3>🎬 YouTube 自學課程</h3><p class="muted">依年級、學期與科目整理課程，點選即可前往 YouTube 自學。</p></div><span class="tag" id="courseCount">0 門課程</span></div>
+<div class="section-heading"><div><span class="eyebrow">SELF-STUDY LIBRARY</span><h3>📚 自學課程與重點整理</h3><p class="muted">依年級、學期與科目整理 YouTube 課程及 PDF 重點整理，未登入也能直接瀏覽。</p></div><span class="tag" id="courseCount">0 門課程</span></div>
 <div class="list-filters" style="margin-bottom:14px">
 <div><label for="courseGradeFilter">年級</label><select id="courseGradeFilter" onchange="renderCourses()"><option value="">全部年級</option><option>國七</option><option>國八</option><option>國九</option></select></div>
 <div><label for="courseSubjectFilter">科目</label><select id="courseSubjectFilter" onchange="renderCourses()"><option value="">全部科目</option><option>數學</option><option>生物</option><option>國語</option><option>英文</option><option>地理</option><option>歷史</option><option>理化</option><option>其他</option></select></div>
@@ -142,16 +142,19 @@ input:focus,select:focus,textarea:focus{border-color:#bd9136;box-shadow:0 0 0 3p
 </div>
 <div id="courseGuestHint" class="notice">目前可免登入瀏覽全部自學課程。登入 Google 後即可新增或刪除公開課程。 <button class="light" onclick="page('settings')">前往登入</button></div>
 <div class="panel" id="courseManagePanel">
-<h3>＋ 新增公開課程</h3><p class="muted">可加入不同老師、不同科目的 YouTube 影片或播放清單；儲存後會出現在上方課程列表。</p>
+<h3>＋ 新增自學教材</h3><p class="muted">登入 Google 後可新增或刪除公開教材。PDF 會存放於已授權的 Google Drive，並開放學生唯讀瀏覽。</p>
 <div class="grid2">
 <div><label for="courseGrade">年級</label><select id="courseGrade"><option>國七</option><option>國八</option><option>國九</option><option>其他</option></select></div>
 <div><label for="courseSemester">學期</label><select id="courseSemester"><option>上學期</option><option>下學期</option><option>全學年</option><option>其他</option></select></div>
 <div><label for="courseSubject">科目</label><select id="courseSubject"><option>數學</option><option>生物</option><option>國語</option><option>英文</option><option>地理</option><option>歷史</option><option>理化</option><option>其他</option></select></div>
-<div><label for="courseTeacher">老師</label><input id="courseTeacher" placeholder="例如：鄧強老師"></div>
+<div><label for="courseTeacher">老師／教材來源</label><input id="courseTeacher" placeholder="例如：鄧強老師"></div>
 </div>
-<label for="courseTitle">課程名稱（選填）</label><input id="courseTitle" placeholder="例如：第一冊完整課程">
-<label for="courseUrl">YouTube 影片或播放清單網址</label><input id="courseUrl" type="url" placeholder="https://www.youtube.com/playlist?list=...">
-<div class="row" style="margin-top:12px"><button onclick="addCourse()">新增課程</button><button class="plain" onclick="clearCourseForm()">清空</button></div>
+<label for="courseTitle">課程／教材名稱</label><input id="courseTitle" placeholder="例如：第一冊重點整理">
+<label for="courseUrl">YouTube 影片或播放清單網址（選填）</label><input id="courseUrl" type="url" placeholder="https://www.youtube.com/playlist?list=...">
+<label for="coursePdf">上傳 PDF 重點整理（選填）</label><input id="coursePdf" type="file" accept="application/pdf,.pdf">
+<p class="muted">可新增 YouTube 課程或 PDF 教材；每次新增一項。PDF 上傳後學生可直接在頁面中閱讀。</p>
+<div id="courseDriveHint" class="notice hidden">上傳或刪除 PDF 前，請先登入並在「系統設定」授權 Google Drive。<button class="light" onclick="page('settings')">前往系統設定</button></div>
+<div class="row" style="margin-top:12px"><button onclick="addCourse()">新增教材</button><button class="plain" onclick="clearCourseForm()">清空</button></div>
 <p id="courseStatus" class="muted" role="status" aria-live="polite"></p>
 </div>
 </section>
@@ -275,7 +278,9 @@ const defaultCourses=[
 { id:'yt-m8-math-2',grade:'國八',semester:'上學期',subject:'數學',teacher:'鄧強老師',title:'課程 2',url:'https://www.youtube.com/watch?v=lfJWT8fQ524&list=PLqEgk_Y6G5SlBEdltu-Eu1l3ljjRIMhN-'},
 { id:'yt-m7-bio-1',grade:'國七',semester:'上學期',subject:'生物',teacher:'張妤老師',title:'',url:'https://www.youtube.com/watch?v=LD2Ja7nV71U'}
 ];
-function publicCourseData(c,sortOrder=0){return {grade:String(c.grade||'其他'),semester:String(c.semester||'其他'),subject:String(c.subject||'其他'),teacher:String(c.teacher||''),title:String(c.title||''),url:safeYouTubeUrl(c.url),sortOrder:Number(c.sortOrder)||sortOrder}}
+function publicCourseData(c,sortOrder=0){return {grade:String(c.grade||'其他'),semester:String(c.semester||'其他'),subject:String(c.subject||'其他'),teacher:String(c.teacher||''),title:String(c.title||''),url:safeYouTubeUrl(c.url),resourceType:c.resourceType==='pdf'?'pdf':'youtube',driveFileId:safePublicPdfId(c.driveFileId),sortOrder:Number(c.sortOrder)||sortOrder}}
+function safePublicPdfId(id){const value=String(id||'');return /^[A-Za-z0-9_-]{10,}$/.test(value)?value:''}
+function isValidPublicCourse(c){return !!(safeYouTubeUrl(c?.url)||(c?.resourceType==='pdf'&&safePublicPdfId(c?.driveFileId)))}
 async function loadPublicCourses({migrateLegacy=false}={}){
  if(!fbStore){db.courses=defaultCourses.map(x=>({...x}));renderCourses();return}
  try{
@@ -287,7 +292,7 @@ async function loadPublicCourses({migrateLegacy=false}={}){
    if(missing.length){const batch=fbStore.batch();missing.forEach((c,i)=>batch.set(ref.doc(String(c.id)),{...publicCourseData(c,Date.now()-i),id:String(c.id)}));await batch.commit();snap=await ref.get()}
   }
   if(snap.empty){db.courses=defaultCourses.map(x=>({...x}))}
-  else{db.courses=snap.docs.map(d=>({id:d.id,...d.data()})).filter(c=>safeYouTubeUrl(c.url)).sort((a,b)=>(Number(b.sortOrder)||0)-(Number(a.sortOrder)||0))}
+  else{db.courses=snap.docs.map(d=>({id:d.id,...d.data()})).filter(isValidPublicCourse).sort((a,b)=>(Number(b.sortOrder)||0)-(Number(a.sortOrder)||0))}
   renderCourses();
  }catch(e){console.warn('公開課程讀取失敗',e);if(!Array.isArray(db.courses)||!db.courses.length)db.courses=defaultCourses.map(x=>({...x}));renderCourses();if($('courseStatus'))$('courseStatus').textContent='公開課程暫時無法連線，先顯示內建課程。'}
 }
@@ -295,29 +300,64 @@ function safeYouTubeUrl(raw){try{const u=new URL(raw);return ['youtube.com','www
 function renderCourses(){
  if(!Array.isArray(db.courses))db.courses=defaultCourses.map(x=>({...x}));
  const gf=$('courseGradeFilter')?.value||'',sf=$('courseSubjectFilter')?.value||'',canManage=!!currentUser;
- $('courseCount').textContent=db.courses.length+' 門課程';
+ $('courseCount').textContent=db.courses.length+' 項教材';
  $('courseManagePanel')?.classList.toggle('hidden',!canManage);
  $('courseGuestHint')?.classList.toggle('hidden',canManage);
+ $('courseDriveHint')?.classList.toggle('hidden',!canManage||!!(driveAccessToken&&Date.now()<driveTokenExpiresAt));
  const items=db.courses.filter(x=>(!gf||x.grade===gf)&&(!sf||x.subject===sf));
- $('courseList').innerHTML=items.map(x=>`<div class="item course-item"><div class="row"><span class="tag">${esc(x.grade)}</span><span class="tag">${esc(x.semester)}</span><span class="tag">${esc(x.subject)}</span></div><h3>${esc(x.subject)}｜${esc(x.grade)} ${esc(x.semester)}</h3><p class="muted">${esc(x.teacher||'未填寫老師')}${x.title?' ・ '+esc(x.title):''}</p><div class="row"><button onclick="openCourse('${esc(x.id)}')">▶ 開始上課</button>${canManage?'<button class="plain" data-remove-course="'+esc(x.id)+'">刪除</button>':''}</div></div>`).join('')||'<div class="empty">目前沒有符合條件的課程。</div>';
+ $('courseList').innerHTML=items.map(x=>{
+  const isPdf=x.resourceType==='pdf'&&safePublicPdfId(x.driveFileId);
+  const body=isPdf
+   ?'<div class="pdf-course-viewer"><iframe class="pdf-preview" loading="lazy" title="'+esc(x.title||'PDF 重點整理')+'" src="https://drive.google.com/file/d/'+encodeURIComponent(x.driveFileId)+'/preview" allow="autoplay"></iframe><p class="muted">若無法直接預覽，請按下方按鈕在新分頁開啟。</p></div>'
+   :'<div class="row"><button onclick="openCourse(\''+esc(x.id)+'\')">▶ 開始上課</button></div>';
+  return '<div class="item course-item"><div class="row"><span class="tag">'+esc(x.grade)+'</span><span class="tag">'+esc(x.semester)+'</span><span class="tag">'+esc(x.subject)+'</span><span class="tag">'+(isPdf?'PDF 重點整理':'YouTube 課程')+'</span></div><h3>'+esc(x.title||x.subject+'｜'+x.grade+' '+x.semester)+'</h3><p class="muted">'+esc(x.teacher||'未填寫老師')+'</p>'+body+'<div class="row" style="margin-top:10px">'+(isPdf?'<button class="light" onclick="openPdfCourse(\''+esc(x.driveFileId)+'\')">在新分頁閱讀 PDF</button>':'')+(canManage?'<button class="danger" data-remove-course="'+esc(x.id)+'">刪除</button>':'')+'</div></div>';
+ }).join('')||'<div class="empty">目前沒有符合條件的教材。</div>';
  $('courseList').querySelectorAll('[data-remove-course]').forEach(btn=>btn.addEventListener('click',()=>removeCourse(btn.dataset.removeCourse)));
 }
 function openCourse(id){const x=(db.courses||[]).find(v=>v.id===id);if(!x)return;const url=safeYouTubeUrl(x.url);if(!url){alert('這筆課程網址無效，請編輯或重新新增。');return}window.open(url,'_blank','noopener,noreferrer')}
-function clearCourseForm(){['courseTeacher','courseTitle','courseUrl'].forEach(id=>$(id).value='');$('courseStatus').textContent=''}
+function openPdfCourse(fileId){const id=safePublicPdfId(fileId);if(!id)return;window.open('https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view','_blank','noopener,noreferrer')}
+function clearCourseForm(){['courseTeacher','courseTitle','courseUrl'].forEach(id=>$(id).value='');if($('coursePdf'))$('coursePdf').value='';$('courseStatus').textContent=''}
+async function uploadPublicCoursePdf(file,course){
+ if(!file||file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name||''))throw Error('請選擇 PDF 檔案。');
+ if(file.size>25*1024*1024)throw Error('PDF 檔案不可超過 25 MB，請壓縮後再上傳。');
+ const folder=await getDriveFolder(),mime='application/pdf',name='自學重點整理_'+course.subject+'_'+course.grade+'_'+Date.now()+'.pdf';
+ const meta={name,mimeType:mime,parents:[folder],description:'拾分自學課程 PDF 重點整理；courseId='+course.id};
+ const boundary='shifen_pdf_'+Math.random().toString(36).slice(2),body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+boundary+'\r\nContent-Type: '+mime+'\r\n\r\n',file,'\r\n--'+boundary+'--'],{type:'multipart/related; boundary='+boundary});
+ const response=await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+ const uploaded=await response.json();
+ try{await driveRequest('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(uploaded.id)+'/permissions?sendNotificationEmail=false',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'anyone',role:'reader'})})}
+ catch(error){try{await driveRequest('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(uploaded.id),{method:'DELETE'})}catch(cleanupError){}throw Error('PDF 已上傳，但無法設定學生公開唯讀權限：'+error.message+'。請檢查 Google Workspace 的外部分享政策。')}
+ return uploaded;
+}
 async function addCourse(){
- if(!currentUser||!fbStore){$('courseStatus').textContent='請先登入 Google，才能新增公開課程。';return}
- const grade=$('courseGrade').value,semester=$('courseSemester').value,subject=$('courseSubject').value,teacher=$('courseTeacher').value.trim(),title=$('courseTitle').value.trim(),url=safeYouTubeUrl($('courseUrl').value.trim());
- if(!url){$('courseStatus').textContent='請輸入有效的 YouTube 影片或播放清單網址。';return}
- if(!teacher){$('courseStatus').textContent='請填寫老師名稱。';return}
- const course={id:'course-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),grade,semester,subject,teacher,title,url,sortOrder:Date.now()};
- try{await fbStore.collection('publicCourses').doc(course.id).set({...publicCourseData(course,course.sortOrder),id:course.id,createdBy:currentUser.uid});db.courses.unshift(course);persist();renderCourses();clearCourseForm();$('courseStatus').textContent='公開課程已新增。'}
- catch(e){$('courseStatus').textContent='新增失敗：'+e.message}
+ if(!currentUser||!fbStore){$('courseStatus').textContent='請先登入 Google，才能新增公開教材。';return}
+ const grade=$('courseGrade').value,semester=$('courseSemester').value,subject=$('courseSubject').value,teacher=$('courseTeacher').value.trim(),title=$('courseTitle').value.trim(),url=safeYouTubeUrl($('courseUrl').value.trim()),file=$('coursePdf')?.files?.[0]||null;
+ if(!url&&!file){$('courseStatus').textContent='請輸入 YouTube 網址，或選擇一份 PDF 檔案。';return}
+ if(url&&file){$('courseStatus').textContent='一次請新增一種教材，請只填 YouTube 網址或只選 PDF。';return}
+ if(file&&!(driveAccessToken&&Date.now()<driveTokenExpiresAt)){$('courseStatus').textContent='請先到「系統設定」授權 Google Drive，再上傳 PDF。';return}
+ if(!teacher){$('courseStatus').textContent='請填寫老師／教材來源。';return}
+ const course={id:'course-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),grade,semester,subject,teacher,title:title||(file?file.name.replace(/\.pdf$/i,''):''),url:file?'':url,resourceType:file?'pdf':'youtube',driveFileId:'',sortOrder:Date.now()};
+ const btn=document.querySelector('#courseManagePanel button[onclick="addCourse()"]');if(btn)btn.disabled=true;
+ $('courseStatus').textContent=file?'正在上傳 PDF 並設定學生唯讀權限…':'正在新增 YouTube 課程…';
+ try{
+  if(file){const uploaded=await uploadPublicCoursePdf(file,course);course.driveFileId=safePublicPdfId(uploaded.id);if(!course.driveFileId)throw Error('Google Drive 回傳的檔案 ID 無效。')}
+  await fbStore.collection('publicCourses').doc(course.id).set({...publicCourseData(course,course.sortOrder),id:course.id,createdBy:currentUser.uid});
+  db.courses.unshift(course);persist();renderCourses();clearCourseForm();$('courseStatus').textContent='教材已成功新增，未登入學生也能瀏覽。';
+ }catch(e){$('courseStatus').textContent='新增失敗：'+e.message}
+ finally{if(btn)btn.disabled=false}
 }
 async function removeCourse(id){
- if(!currentUser||!fbStore){alert('請先登入 Google，才能刪除課程。');return}
- if(!confirm('確定要從公開課程列表移除這門課程？'))return;
- try{await fbStore.collection('publicCourses').doc(String(id)).delete();db.courses=(db.courses||[]).filter(x=>String(x.id)!==String(id));persist();renderCourses();$('courseStatus').textContent='課程已從公開列表移除。'}
- catch(e){$('courseStatus').textContent='刪除失敗：'+e.message}
+ if(!currentUser||!fbStore){alert('請先登入 Google，才能刪除教材。');return}
+ const course=(db.courses||[]).find(x=>String(x.id)===String(id));if(!course)return;
+ if(!confirm('確定要刪除這項公開教材？'))return;
+ try{
+  if(course.resourceType==='pdf'&&safePublicPdfId(course.driveFileId)){
+   if(!(driveAccessToken&&Date.now()<driveTokenExpiresAt))throw Error('刪除 PDF 前請先到「系統設定」重新授權 Google Drive。');
+   await driveRequest('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(course.driveFileId),{method:'DELETE'});
+  }
+  await fbStore.collection('publicCourses').doc(String(id)).delete();
+  db.courses=(db.courses||[]).filter(x=>String(x.id)!==String(id));persist();renderCourses();$('courseStatus').textContent='教材已刪除。';
+ }catch(e){$('courseStatus').textContent='刪除失敗：'+e.message}
 }
 function persist(){cloudStateVersion++;saveCloudDirtyMeta();saveLocalPersonalData();if(driveStorageReady)queueCloudSync();return true}function page(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.p===p));if(p==='list')renderList();if(p==='review')renderReview();if(p==='insight')renderInsight();if(p==='tools')renderTools();if(p==='courses')renderCourses()}
 function due(r){return !r.mastered&&r.next<=today()}function studied(){if(!db.days.includes(today()))db.days.push(today());persist()}
